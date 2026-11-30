@@ -34,38 +34,9 @@ import StudentBadge from '../StudentBadge';
 import { getStoredStudent } from '../../utils/studentStorage';
 import { submitHomeworkOrPracticeResult } from '../../services/submissionService';
 import { checkShortAnswer } from './ReadingHomeworkView';
+import FormattedText from './FormattedText';
 
-// =============================================================================
-// HELPER: RENDER TEXT WITH UNDERLINE & HIGHLIGHT
-// =============================================================================
-export function FormattedText({ text, className = '' }) {
-  if (!text) return null;
-  const str = text.toString();
-  if (!str.includes('<u>')) {
-    return <span className={className}>{str}</span>;
-  }
-
-  // Split keeping <u>...</u> delimiters
-  const parts = str.split(/(<u>.*?<\/u>)/g);
-  return (
-    <span className={className}>
-      {parts.map((part, index) => {
-        if (part.startsWith('<u>') && part.endsWith('</u>')) {
-          const content = part.slice(3, -4);
-          return (
-            <span
-              key={index}
-              className="underline underline-offset-[3px] decoration-2 decoration-primary font-black text-gray-950 inline-block px-0.5"
-            >
-              {content}
-            </span>
-          );
-        }
-        return <React.Fragment key={index}>{part}</React.Fragment>;
-      })}
-    </span>
-  );
-}
+export { FormattedText };
 
 // Strip HTML tags for clean text comparison
 function stripHtml(s) {
@@ -142,8 +113,10 @@ export default function SchoolPracticeView({
   parentPath = '/practice',
   parentLabel = 'Luyện tập',
   storagePrefix = 'dream_practice_',
-  historyKey = 'dream_practice_history'
+  historyKey = 'dream_practice_history',
+  liveConfig = null
 }) {
+  const isLive = Boolean(liveConfig);
   const navigate = useNavigate();
   const id = practice?.id || 'school-practice';
 
@@ -154,6 +127,8 @@ export default function SchoolPracticeView({
 
   // Answers state
   const [answers, setAnswers] = useState(() => {
+    if (liveConfig?.initialAnswers) return liveConfig.initialAnswers;
+    if (isLive) return {};
     try {
       const saved = localStorage.getItem(`${storagePrefix}${id}_draft`);
       return saved ? JSON.parse(saved) : {};
@@ -164,6 +139,7 @@ export default function SchoolPracticeView({
 
   // Track per-exercise graded state: { [exerciseKey]: { score, total, percentage, gradedAt } }
   const [gradedExercises, setGradedExercises] = useState(() => {
+    if (isLive) return {};
     try {
       const saved = localStorage.getItem(`${storagePrefix}${id}_graded_exercises`);
       return saved ? JSON.parse(saved) : {};
@@ -173,7 +149,7 @@ export default function SchoolPracticeView({
   });
 
   // Global full-test submission state
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(() => Boolean(liveConfig?.forceRevealed));
   const [showResultsModal, setShowResultsModal] = useState(false);
   const [submissionStatus, setSubmissionStatus] = useState(null);
   const [saveToast, setSaveToast] = useState(false);
@@ -209,13 +185,17 @@ export default function SchoolPracticeView({
 
   // Helper: check if a specific question is graded (either globally or via per-part grading)
   const isQuestionGraded = useCallback((q) => {
+    if (isLive) {
+      return Boolean(isSubmitted && liveConfig?.showAnswerOverride);
+    }
     if (isSubmitted) return true;
     const key = q.partId || q.passageId || 'general';
     return !!gradedExercises[key];
-  }, [isSubmitted, gradedExercises]);
+  }, [isLive, liveConfig?.showAnswerOverride, isSubmitted, gradedExercises]);
 
   // Load previous submission from history if available
   useEffect(() => {
+    if (isLive) return;
     try {
       const historyStr = localStorage.getItem(historyKey);
       if (historyStr) {
@@ -228,11 +208,11 @@ export default function SchoolPracticeView({
     } catch (e) {
       console.error('Failed to load history:', e);
     }
-  }, [id, historyKey]);
+  }, [id, historyKey, isLive]);
 
   // Auto-save draft every 2 seconds if answers changed
   useEffect(() => {
-    if (isSubmitted) return;
+    if (isSubmitted || isLive) return;
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(`${storagePrefix}${id}_draft`, JSON.stringify(answers));
@@ -241,7 +221,7 @@ export default function SchoolPracticeView({
       }
     }, 2000);
     return () => clearTimeout(timer);
-  }, [answers, isSubmitted, storagePrefix, id]);
+  }, [answers, isSubmitted, isLive, storagePrefix, id]);
 
   // Handle manual save draft
   const handleSaveDraft = () => {
@@ -256,7 +236,7 @@ export default function SchoolPracticeView({
 
   // Handle answer change
   const handleAnswerChange = (questionId, value) => {
-    // If this question is already graded, do not allow change unless reset
+    if (isSubmitted) return;
     const targetQ = allQuestions.find(q => q.id === questionId);
     if (targetQ && isQuestionGraded(targetQ)) return;
 
@@ -264,6 +244,10 @@ export default function SchoolPracticeView({
       ...prev,
       [questionId]: value
     }));
+
+    if (liveConfig?.onAnswerChange) {
+      liveConfig.onAnswerChange(targetQ?.number ?? questionId, questionId, value);
+    }
   };
 
   // ===========================================================================
@@ -420,9 +404,24 @@ export default function SchoolPracticeView({
   }, [allQuestions, answers]);
 
   // Handle final overall submission
-  const handleSubmitAll = () => {
+  const handleSubmitAll = useCallback((skipConfirm = false) => {
     if (isSubmitted) {
-      setShowResultsModal(true);
+      if (!isLive) setShowResultsModal(true);
+      return;
+    }
+
+    const durationSeconds = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
+
+    if (isLive && liveConfig?.onLiveSubmit) {
+      const unAnswered = totalQuestionsCount - answeredCount;
+      if (!skipConfirm && unAnswered > 0) {
+        const confirmSubmit = window.confirm(
+          `Bạn vẫn còn ${unAnswered} câu chưa trả lời. Bạn có chắc chắn muốn nộp bài ngay không?`
+        );
+        if (!confirmSubmit) return;
+      }
+      setIsSubmitted(true);
+      liveConfig.onLiveSubmit(answers, durationSeconds);
       return;
     }
 
@@ -432,7 +431,7 @@ export default function SchoolPracticeView({
     }
 
     const unAnswered = totalQuestionsCount - answeredCount;
-    if (unAnswered > 0) {
+    if (!skipConfirm && unAnswered > 0) {
       const confirmSubmit = window.confirm(
         `Bạn vẫn còn ${unAnswered} câu chưa trả lời. Bạn có chắc chắn muốn nộp toàn bộ bài tập và xem bảng điểm tổng kết ngay không?`
       );
@@ -452,7 +451,6 @@ export default function SchoolPracticeView({
     const total = allQuestions.length || 1;
     const correctCount = evaluationResults.correctCount;
     const percentage = evaluationResults.percentage;
-    const durationSeconds = Math.round((Date.now() - startTimeRef.current) / 1000);
 
     const wrongItems = [];
     allQuestions.forEach(q => {
@@ -488,12 +486,14 @@ export default function SchoolPracticeView({
       submitHomeworkOrPracticeResult({
         studentName: student.name,
         className: student.className,
+        moduleId: id,
         testTitle: practice.title || 'Bài luyện tập Phổ thông',
         score: correctCount,
         total,
         percentage,
         duration: durationSeconds,
         wrongAnswers: wrongItems,
+        answersPayload: answers,
         type: mode === 'practice' ? 'Practice' : 'Homework'
       }).then(() => {
         setSubmissionStatus('success');
@@ -509,7 +509,16 @@ export default function SchoolPracticeView({
     } else {
       playWrongSound();
     }
-  };
+  }, [isSubmitted, isLive, liveConfig, totalQuestionsCount, answeredCount, answers, mode, student, allQuestions, evaluationResults, historyKey, id, practice.title]);
+
+  const lastForceTickRef = useRef(liveConfig?.forceSubmitTick || 0);
+  useEffect(() => {
+    const tick = liveConfig?.forceSubmitTick || 0;
+    if (isLive && tick > lastForceTickRef.current && !isSubmitted) {
+      lastForceTickRef.current = tick;
+      queueMicrotask(() => handleSubmitAll(true));
+    }
+  }, [isLive, liveConfig?.forceSubmitTick, isSubmitted, handleSubmitAll]);
 
   // Reset entire exercise
   const handleResetAll = () => {
@@ -577,7 +586,7 @@ export default function SchoolPracticeView({
   const passages = practice?.passages || [];
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-gray-900 pb-28 pt-20">
+    <div className={`min-h-screen bg-[#f8fafc] text-gray-900 pb-28 ${liveConfig?.hideChrome ? 'pt-3' : 'pt-20'}`}>
       {/* Toast notification */}
       {saveToast && (
         <div className="fixed bottom-6 right-6 z-50 bg-gray-900 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-sm font-semibold animate-bounce">
@@ -592,6 +601,7 @@ export default function SchoolPracticeView({
         {/* ========================================================================= */}
         {/* TOP HEADER & ASSIGNMENT INFO */}
         {/* ========================================================================= */}
+        {!liveConfig?.hideChrome && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200/80 shadow-xs mb-6">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
             <Link
@@ -639,8 +649,7 @@ export default function SchoolPracticeView({
               </p>
             )}
 
-            {/* Direct Vocab Learning Button */}
-            {practice.vocabId && (
+            {practice.vocabId && !isLive && (
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <Link
                   to={`/vocab/${practice.vocabId}`}
@@ -656,6 +665,7 @@ export default function SchoolPracticeView({
             )}
           </div>
         </div>
+        )}
 
         {/* ========================================================================= */}
         {/* STICKY ACTION & SECTION NAVIGATION BAR */}
@@ -916,6 +926,7 @@ export default function SchoolPracticeView({
                         </div>
 
                         {/* PER-EXERCISE GRADING BUTTON & FEEDBACK BAR */}
+                        {!isLive && (
                         <ExerciseGradeBar
                           exerciseKey={part.id}
                           questions={partQuestions}
@@ -927,6 +938,7 @@ export default function SchoolPracticeView({
                           onToggleAllExplanations={handleToggleAllExplanations}
                           isAllExplanationsExpanded={areAllPartExplanationsExpanded}
                         />
+                        )}
                       </div>
                     );
                   })}
@@ -950,7 +962,9 @@ export default function SchoolPracticeView({
                   )}
 
                   {(passage.questions || []).map((question) => {
-                    const isSecGraded = isSubmitted || !!gradedExercises[passage.id];
+                    const isSecGraded = isLive
+                      ? Boolean(isSubmitted && liveConfig?.showAnswerOverride)
+                      : (isSubmitted || !!gradedExercises[passage.id]);
                     return (
                       <QuestionCard
                         key={question.id}
@@ -966,6 +980,7 @@ export default function SchoolPracticeView({
                   })}
 
                   {/* PER-EXERCISE GRADING BAR FOR SECTION */}
+                  {!isLive && (
                   <ExerciseGradeBar
                     exerciseKey={passage.id}
                     questions={passage.questions || []}
@@ -995,6 +1010,7 @@ export default function SchoolPracticeView({
                       q => expandedExplanations[q.id]
                     )}
                   />
+                  )}
                 </div>
               )}
             </section>
@@ -1002,6 +1018,7 @@ export default function SchoolPracticeView({
         </div>
 
         {/* BOTTOM SUBMISSION CARD */}
+        {!liveConfig?.hideFooter && (
         <div className="mt-12 bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 text-center shadow-xs">
           <h3 className="text-lg sm:text-xl font-black text-gray-900 mb-2">
             {isSubmitted ? 'Bạn đã hoàn thành bài luyện tập' : 'Tổng kết & Nộp toàn bộ đề thi'}
@@ -1049,7 +1066,7 @@ export default function SchoolPracticeView({
               </>
             )}
 
-            {practice.vocabId && (
+            {practice.vocabId && !isLive && (
               <Link
                 to={`/vocab/${practice.vocabId}`}
                 className="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md shadow-amber-500/20 flex items-center gap-2"
@@ -1060,6 +1077,7 @@ export default function SchoolPracticeView({
             )}
           </div>
         </div>
+        )}
 
       </div>
 
@@ -1280,6 +1298,7 @@ export default function SchoolPracticeView({
       )}
 
       {/* Student Required Modal */}
+      {!isLive && (
       <StudentRequiredModal
         isOpen={showStudentModal}
         allowClose={mode === 'practice'}
@@ -1294,6 +1313,7 @@ export default function SchoolPracticeView({
           setShowStudentModal(false);
         }}
       />
+      )}
     </div>
   );
 }

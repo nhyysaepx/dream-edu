@@ -152,6 +152,25 @@ export const PRACTICE_LIST = [
 
   // ==================== IELTS PRE ====================
   {
+    id: 'pre-ielts-extra-session-1',
+    category: 'ielts',
+    levelId: 'pre-ielts',
+    levelLabel: 'Pre IELTS',
+    session: 'Extra Session 1',
+    skill: 'Reading',
+    title: 'Extra Session 1: Review Reading 1, 2, 3 (Mobile Children & Tap vs Bottled Water)',
+    description: 'Luyện tập tổng hợp 2 bài đọc chuẩn Pre-IELTS (41 câu hỏi): Passage 1 "Educating Our Mobile Children" (Word Use, Matching Phrases & Summary Word Box) và Passage 2 "Which Is Better, Tap Water or Bottled Water?" (Word Use, Short-answer & Yes/No/Not Given).',
+    totalQuestions: 41,
+    duration: '50 - 60 phút',
+    status: 'open',
+    dueDate: 'Luyện tập trực tiếp trên lớp',
+    exercisesCount: 6,
+    passagesCount: 2,
+    audioTracksCount: 0,
+    tag: 'Pre-Intermediate 4.0 - 5.0',
+    isFeatured: true
+  },
+  {
     id: 'pre-ielts-reading-3',
     category: 'ielts',
     levelId: 'pre-ielts',

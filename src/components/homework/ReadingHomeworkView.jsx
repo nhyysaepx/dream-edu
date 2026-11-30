@@ -37,6 +37,7 @@ import StudentRequiredModal from '../StudentRequiredModal';
 import StudentBadge from '../StudentBadge';
 import { getStoredStudent } from '../../utils/studentStorage';
 import { submitHomeworkOrPracticeResult } from '../../services/submissionService';
+import FormattedText from './FormattedText';
 
 // Determine how many options can be selected for multiple-choice questions
 export function getMaxChoices(q) {
@@ -109,23 +110,25 @@ export function parseSelectedOptions(userVal, options = []) {
 export function checkShortAnswer(userAnswer, acceptedList) {
   if (!userAnswer || !userAnswer.toString().trim()) return false;
   
-  const list = Array.isArray(acceptedList) 
+  const stripTags = (s) => (s || '').toString().replace(/<[^>]*>/g, '').trim();
+  const list = (Array.isArray(acceptedList) 
     ? acceptedList 
-    : (acceptedList ? [acceptedList] : []);
+    : (acceptedList ? [acceptedList] : []))
+    .map(stripTags)
+    .filter(Boolean);
 
   if (list.length === 0) return false;
 
-  const rawUser = userAnswer.toString().trim().toLowerCase();
+  const rawUser = stripTags(userAnswer).toLowerCase();
 
   // 1. Direct trimmed, case-insensitive match (handles single letters 'a', 'b', 'c', 'd' or exact matches)
-  if (list.some(accepted => (accepted || '').toString().trim().toLowerCase() === rawUser)) {
+  if (list.some(accepted => accepted.toLowerCase() === rawUser)) {
     return true;
   }
 
   // 2. Order-insensitive comparison for multiple letter options (e.g. "B, C" vs "C, B", "B and C", "B C")
   const extractLetterTokens = (str) => {
-    return (str || '')
-      .toString()
+    return stripTags(str)
       .toLowerCase()
       .replace(/\b(and|or)\b/g, ' ')
       .replace(/[^a-z0-9]/g, ' ')
@@ -148,8 +151,7 @@ export function checkShortAnswer(userAnswer, acceptedList) {
   }
 
   const clean = (str) => {
-    let s = (str || '')
-      .toString()
+    let s = stripTags(str)
       .toLowerCase()
       .replace(/[‘'’"`]/g, '')
       .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, ' ')
@@ -295,8 +297,10 @@ export default function ReadingHomeworkView({
   parentPath = mode === 'practice' ? '/practice' : '/homework',
   parentLabel = mode === 'practice' ? 'Practice' : 'Homework',
   storagePrefix = mode === 'practice' ? 'dream_practice_' : 'dream_hw_',
-  historyKey = mode === 'practice' ? 'dream_practice_history' : 'dream_homework_history'
+  historyKey = mode === 'practice' ? 'dream_practice_history' : 'dream_homework_history',
+  liveConfig = null
 }) {
+  const isLive = Boolean(liveConfig);
   const navigate = useNavigate();
   const homeworkId = homework.id;
 
@@ -305,6 +309,8 @@ export default function ReadingHomeworkView({
 
   // Answers state: { [qId]: string }
   const [answers, setAnswers] = useState(() => {
+    if (liveConfig?.initialAnswers) return liveConfig.initialAnswers;
+    if (isLive) return {};
     try {
       const saved = localStorage.getItem(`${storagePrefix}${homeworkId}_draft`);
       return saved ? JSON.parse(saved) : {};
@@ -314,23 +320,24 @@ export default function ReadingHomeworkView({
   });
 
   // Submission state
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(() => Boolean(liveConfig?.forceRevealed));
   const [saveToast, setSaveToast] = useState(false);
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'wrong_only' | 'p1' | 'p2'
   const [fontSize, setFontSize] = useState('base'); // 'sm' | 'base' | 'lg'
 
   // Student tracking state (Required for Homework and Practice)
   const [student, setStudent] = useState(() => getStoredStudent());
-  const [showStudentModal, setShowStudentModal] = useState(true);
+  const [showStudentModal, setShowStudentModal] = useState(() => !isLive);
   const [submissionStatus, setSubmissionStatus] = useState(null); // 'submitting' | 'success' | 'error'
   const startTimeRef = useRef(Date.now());
 
-  // Auto open student modal on entering each exercise
+  // Auto open student modal on entering each exercise (disabled in Live Room)
   useEffect(() => {
+    if (isLive) return;
     const currentStudent = getStoredStudent();
     setStudent(currentStudent);
     setShowStudentModal(true);
-  }, []);
+  }, [isLive]);
 
   // Ref to the passage container for text selection
   const passageContainerRef = useRef(null);
@@ -433,6 +440,7 @@ export default function ReadingHomeworkView({
 
   // Load past submission from history if exists
   useEffect(() => {
+    if (isLive) return;
     try {
       const history = localStorage.getItem(historyKey);
       if (history) {
@@ -444,7 +452,7 @@ export default function ReadingHomeworkView({
     } catch (e) {
       console.error(e);
     }
-  }, [homeworkId, historyKey]);
+  }, [homeworkId, historyKey, isLive]);
 
   // Keep page anchored at top on mount so header/tabs are fully visible
   useEffect(() => {
@@ -719,18 +727,22 @@ export default function ReadingHomeworkView({
   // MODULAR PER-PASSAGE GRADING LOGIC
   // ===========================================================================
   const isQuestionGraded = useCallback((q) => {
+    if (isLive) {
+      return Boolean(isSubmitted && liveConfig?.showAnswerOverride);
+    }
     if (isSubmitted) return true;
     if (!q) return false;
     const pId = q.passageId || activePassageId;
     return !!gradedPassages[pId];
-  }, [isSubmitted, gradedPassages, activePassageId]);
+  }, [isLive, liveConfig?.showAnswerOverride, isSubmitted, gradedPassages, activePassageId]);
 
   const isQuestionLocked = useCallback((qId) => {
     if (isSubmitted) return true;
+    if (isLive) return false;
     const q = allQuestions.find(item => item.id === qId);
     const pId = q?.passageId || activePassageId;
     return !!gradedPassages[pId];
-  }, [isSubmitted, allQuestions, activePassageId, gradedPassages]);
+  }, [isSubmitted, isLive, allQuestions, activePassageId, gradedPassages]);
 
   const isExplanationShown = useCallback((q) => {
     if (!isQuestionGraded(q)) return false;
@@ -892,6 +904,10 @@ export default function ReadingHomeworkView({
       ...prev,
       [qId]: val
     }));
+    if (liveConfig?.onAnswerChange) {
+      const qObj = allQuestions.find((item) => item.id === qId);
+      liveConfig.onAnswerChange(qObj?.number ?? qId, qId, val);
+    }
   };
 
   // Save current passage HTML to state and localStorage
@@ -1335,8 +1351,22 @@ export default function ReadingHomeworkView({
   };
 
   // Submit Homework
-  const handleSubmit = () => {
+  const handleSubmit = useCallback((skipConfirm = false) => {
     if (isSubmitted) return;
+
+    const durationSeconds = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
+
+    if (isLive && liveConfig?.onLiveSubmit) {
+      if (!skipConfirm && answeredCount < allQuestions.length) {
+        const confirmSubmit = window.confirm(
+          `Bạn mới trả lời ${answeredCount}/${allQuestions.length} câu hỏi. Bạn có chắc chắn muốn nộp bài ngay bây giờ không?`
+        );
+        if (!confirmSubmit) return;
+      }
+      setIsSubmitted(true);
+      liveConfig.onLiveSubmit(answers, durationSeconds);
+      return;
+    }
 
     // Check mandatory student info for Practice and Homework
     if (!student.name || !student.className) {
@@ -1344,7 +1374,7 @@ export default function ReadingHomeworkView({
       return;
     }
 
-    if (answeredCount < allQuestions.length) {
+    if (!skipConfirm && answeredCount < allQuestions.length) {
       const confirmSubmit = window.confirm(
         `Bạn mới trả lời ${answeredCount}/${allQuestions.length} câu hỏi. Bạn có chắc chắn muốn nộp bài ngay bây giờ để chấm điểm không?`
       );
@@ -1368,7 +1398,6 @@ export default function ReadingHomeworkView({
 
     // Automatically send tracking data to Google Apps Script & Teacher Email
     try {
-      const durationSeconds = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
       const wrongItems = allQuestions
         .filter(q => !evaluationResults.results[q.id]?.isCorrect)
         .map(q => {
@@ -1384,12 +1413,14 @@ export default function ReadingHomeworkView({
       submitHomeworkOrPracticeResult({
         studentName: student.name,
         className: student.className,
+        moduleId: homeworkId,
         testTitle: homework.title || (mode === 'practice' ? 'Bài luyện tập Reading' : 'Bài tập Reading về nhà'),
         score: evaluationResults.correctCount,
         total: evaluationResults.totalCount,
         percentage: evaluationResults.percentage,
         duration: durationSeconds,
         wrongAnswers: wrongItems,
+        answersPayload: answers,
         type: mode === 'practice' ? 'Practice' : 'Homework'
       }).then(() => {
         setSubmissionStatus('success');
@@ -1407,7 +1438,17 @@ export default function ReadingHomeworkView({
     } else {
       playWrongSound();
     }
-  };
+  }, [isSubmitted, isLive, liveConfig, answeredCount, allQuestions, answers, student, historyKey, homeworkId, evaluationResults, storagePrefix, homework.title, mode]);
+
+  // Trigger auto-submit when teacher forces collection or timer expires in Live Room
+  const lastForceTickRef = useRef(liveConfig?.forceSubmitTick || 0);
+  useEffect(() => {
+    const tick = liveConfig?.forceSubmitTick || 0;
+    if (isLive && tick > lastForceTickRef.current && !isSubmitted) {
+      lastForceTickRef.current = tick;
+      queueMicrotask(() => handleSubmit(true));
+    }
+  }, [isLive, liveConfig?.forceSubmitTick, isSubmitted, handleSubmit]);
 
   // Retake
   const handleRetake = () => {
@@ -1505,10 +1546,11 @@ export default function ReadingHomeworkView({
   const cleanTitle = (homework?.title || '').replace(/^E\s*[-–—]\s*/i, '');
 
   return (
-    <div className="pt-20 pb-24 bg-[#f8fafc] min-h-screen text-left">
+    <div className={`${liveConfig?.hideChrome ? 'pt-3 pb-24' : 'pt-20 pb-24'} bg-[#f8fafc] min-h-screen text-left`}>
       <div className="max-w-[1540px] mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* TOP BAR / BREADCRUMB */}
+        {!liveConfig?.hideChrome && (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2 text-xs text-gray-500 font-medium">
             <Link to="/" className="hover:text-primary transition-colors">Trang chủ</Link>
@@ -1538,6 +1580,7 @@ export default function ReadingHomeworkView({
             )}
           </div>
         </div>
+        )}
 
         {/* ASSIGNMENT HEADER CARD */}
         <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-5 sm:p-6 mb-5">
@@ -1566,16 +1609,18 @@ export default function ReadingHomeworkView({
 
             {/* Quick Actions (Save, Progress, Submit) */}
             <div className="flex items-center gap-3 self-start lg:self-center flex-wrap">
-              <StudentBadge
-                student={student}
-                onEdit={() => setShowStudentModal(true)}
-              />
+              {!isLive && (
+                <StudentBadge
+                  student={student}
+                  onEdit={() => setShowStudentModal(true)}
+                />
+              )}
 
               <div className="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700">
                 Đã điền: <strong className="text-primary">{answeredCount}</strong> / {allQuestions.length} câu
               </div>
 
-              {!isSubmitted && (
+              {!isSubmitted && !isLive && (
                 <button
                   type="button"
                   onClick={handleSaveDraft}
@@ -1589,13 +1634,13 @@ export default function ReadingHomeworkView({
               {!isSubmitted ? (
                 <button
                   type="button"
-                  onClick={handleSubmit}
+                  onClick={() => handleSubmit(false)}
                   className="px-6 py-2.5 bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-extrabold rounded-xl shadow-sm flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
                 >
                   <Send size={15} />
-                  <span>Nộp bài & Chấm điểm</span>
+                  <span>{isLive ? 'Nộp bài trực tiếp' : 'Nộp bài & Chấm điểm'}</span>
                 </button>
-              ) : (
+              ) : !isLive ? (
                 <button
                   type="button"
                   onClick={handleRetake}
@@ -1604,12 +1649,12 @@ export default function ReadingHomeworkView({
                   <RotateCcw size={15} />
                   <span>Làm lại bài tập</span>
                 </button>
-              )}
+              ) : null}
             </div>
           </div>
 
           {/* POST-SUBMISSION SCORE REPORT BANNER */}
-          {isSubmitted && (
+          {isSubmitted && (!isLive || liveConfig?.showAnswerOverride) && (
             <div className="mt-5 pt-5 border-t border-gray-100 animate-pop-in">
               <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/90 to-indigo-50/70 border border-blue-200/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
@@ -2245,13 +2290,23 @@ export default function ReadingHomeworkView({
                               </h4>
                               {q.sectionInstruction && (
                                 <p className="font-semibold text-gray-800 leading-snug">
-                                  {q.sectionInstruction}
+                                  <FormattedText text={q.sectionInstruction} />
                                 </p>
                               )}
                               {q.wordLimit && (
                                 <p className="text-[11px] text-gray-600 mt-1">
                                   * Quy tắc giới hạn từ: <span className="underline font-black text-rose-700">{q.wordLimit}</span>. Lấy từ ngữ chính xác trực tiếp từ bài đọc.
                                 </p>
+                              )}
+
+                              {/* Optional Full Summary Paragraph Context */}
+                              {q.sectionSummary && (
+                                <div className="mt-3 p-3.5 bg-white rounded-xl border border-amber-200 text-xs sm:text-[13px] text-gray-800 leading-relaxed whitespace-pre-line">
+                                  <p className="font-black text-amber-900 mb-1.5 uppercase tracking-wider text-[11px]">
+                                    Đoạn tóm tắt đầy đủ (Summary Context):
+                                  </p>
+                                  {q.sectionSummary}
+                                </div>
                               )}
 
                               {/* Section Diagram / Image (if provided) */}
@@ -2283,16 +2338,43 @@ export default function ReadingHomeworkView({
                                     <span>Khung từ vựng lựa chọn (Word Box):</span>
                                   </p>
                                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                                    {q.sectionWordBank.map((wb) => (
-                                      <div key={wb.letter} className="flex items-center gap-1.5 p-1.5 bg-gray-50 rounded-lg border border-gray-200">
-                                        <span className="w-5 h-5 rounded-md bg-blue-100 text-primary font-black flex items-center justify-center text-[11px] flex-shrink-0">
-                                          {wb.letter}
-                                        </span>
-                                        <span className="font-medium text-gray-800 truncate" title={wb.word}>
-                                          {wb.word}
-                                        </span>
-                                      </div>
-                                    ))}
+                                    {q.sectionWordBank.map((wb, wbIdx) => {
+                                      const wordVal = typeof wb === 'string' ? wb : wb.word;
+                                      const letterVal = typeof wb === 'object' ? wb.letter : null;
+                                      if (!letterVal) {
+                                        return (
+                                          <button
+                                            key={wbIdx}
+                                            type="button"
+                                            onClick={() => {
+                                              const activeQ = allQuestions.find(item => item.id === activeQuestionId);
+                                              if (activeQ && activeQ.sectionId === q.sectionId && !isQuestionLocked(activeQ.id)) {
+                                                handleInputChange(activeQ.id, wordVal);
+                                              } else if (navigator.clipboard?.writeText) {
+                                                navigator.clipboard.writeText(wordVal).then(() => {
+                                                  setCopyToast(true);
+                                                  setTimeout(() => setCopyToast(false), 2000);
+                                                }).catch(() => {});
+                                              }
+                                            }}
+                                            className="flex items-center justify-center text-center px-2.5 py-2 bg-cyan-50/70 hover:bg-cyan-100 text-cyan-950 font-semibold rounded-lg border border-cyan-200 transition-colors cursor-pointer"
+                                            title={`Bấm để điền "${wordVal}" vào câu đang chọn hoặc sao chép`}
+                                          >
+                                            <span className="truncate">{wordVal}</span>
+                                          </button>
+                                        );
+                                      }
+                                      return (
+                                        <div key={letterVal || wbIdx} className="flex items-center gap-1.5 p-1.5 bg-gray-50 rounded-lg border border-gray-200">
+                                          <span className="w-5 h-5 rounded-md bg-blue-100 text-primary font-black flex items-center justify-center text-[11px] flex-shrink-0">
+                                            {letterVal}
+                                          </span>
+                                          <span className="font-medium text-gray-800 truncate" title={wordVal}>
+                                            {wordVal}
+                                          </span>
+                                        </div>
+                                      );
+                                    })}
                                   </div>
                                 </div>
                               )}
@@ -2345,7 +2427,7 @@ export default function ReadingHomeworkView({
 
                         {/* Question Text */}
                         <p className="font-bold text-gray-900 text-sm sm:text-base leading-snug mb-3">
-                          {q.question}
+                          <FormattedText text={q.question} />
                         </p>
 
                         {/* Multiple Choice / Pick from List Options if provided */}
@@ -2463,7 +2545,9 @@ export default function ReadingHomeworkView({
                                           optLetter
                                         )}
                                       </span>
-                                      <span className="flex-1 leading-snug">{optText}</span>
+                                      <span className="flex-1 leading-snug">
+                                        <FormattedText text={optText} />
+                                      </span>
                                     </button>
                                   );
                                 })}
@@ -2623,7 +2707,7 @@ export default function ReadingHomeworkView({
                       </div>
 
                       {/* Passage Grade Bar right after the last question of this passage */}
-                      {shouldShowGradeBar && filterMode !== 'wrong_only' && (
+                      {!isLive && shouldShowGradeBar && filterMode !== 'wrong_only' && (
                         <PassageGradeBar
                           passage={passageForQ}
                           questions={questionsForPassage}
@@ -2890,6 +2974,7 @@ export default function ReadingHomeworkView({
         {/* ========================================================================= */}
         {/* FIXED FOOTER QUESTION PALETTE: IELTS Exam Style Navigation */}
         {/* ========================================================================= */}
+        {!liveConfig?.hideFooter && (
         <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 text-gray-900 shadow-2xl select-none">
           <div className="max-w-[1600px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-3 sm:gap-6">
             
@@ -3065,14 +3150,14 @@ export default function ReadingHomeworkView({
               {!isSubmitted ? (
                 <button
                   type="button"
-                  onClick={handleSubmit}
+                  onClick={() => handleSubmit(false)}
                   className="h-8 sm:h-9 px-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
                   title="Chấm bài & Xem giải thích"
                 >
                   <Check size={16} strokeWidth={2.8} />
-                  <span className="hidden sm:inline">Chấm điểm</span>
+                  <span className="hidden sm:inline">{isLive ? 'Nộp bài' : 'Chấm điểm'}</span>
                 </button>
-              ) : (
+              ) : !isLive ? (
                 <button
                   type="button"
                   onClick={handleRetake}
@@ -3082,13 +3167,15 @@ export default function ReadingHomeworkView({
                   <RotateCcw size={15} />
                   <span className="hidden sm:inline">Làm lại</span>
                 </button>
-              )}
+              ) : null}
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* Student Required Modal for Practice / Homework */}
+      {!isLive && (
       <StudentRequiredModal
         isOpen={showStudentModal}
         allowClose={false}
@@ -3105,6 +3192,7 @@ export default function ReadingHomeworkView({
         title={mode === 'practice' ? "Thông tin luyện tập (Practice)" : "Thông tin học sinh (Homework)"}
         subtitle="Vui lòng xác nhận Họ tên và Mã lớp trước khi làm bài để kết quả được lưu và gửi đến giáo viên."
       />
+      )}
     </div>
   );
 }
