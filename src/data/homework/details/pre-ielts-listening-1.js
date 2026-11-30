@@ -21,7 +21,7 @@ export const PRE_IELTS_LISTENING_1_DETAIL = {
           id: 'ex1_q1',
           label: 'Sam arrives at:',
           prefix: '(1)',
-          placeholder: 'e.g. 6.50 p.m.',
+          placeholder: 'Điền câu trả lời...',
           acceptedAnswers: ['6.50 p.m.', '6.50 pm', '6:50 pm', '6:50 p.m.', '6.50', '6:50', '18:50', '6.50 in the evening', '6:50 in the evening'],
           explanation: 'Ali hỏi giờ hạ cánh, Sam nói "It arrives at 18.50" (tức 6.50 p.m.).'
         },
@@ -29,7 +29,7 @@ export const PRE_IELTS_LISTENING_1_DETAIL = {
           id: 'ex1_q2',
           label: 'on:',
           prefix: '(2)',
-          placeholder: 'e.g. Wednesday 6th July',
+          placeholder: 'Điền câu trả lời...',
           acceptedAnswers: ['wednesday 6th july', 'wed 6th july', 'wednesday 6 july', '6th july', '6 july', 'wednesday, 6th july'],
           explanation: 'Sam xác nhận chuyến bay đến vào "Wednesday the 6th of July".'
         },
@@ -37,7 +37,7 @@ export const PRE_IELTS_LISTENING_1_DETAIL = {
           id: 'ex1_q3',
           label: 'Airline/Flight number:',
           prefix: '(3)',
-          placeholder: 'e.g. British Airways BA3025',
+          placeholder: 'Điền câu trả lời...',
           acceptedAnswers: ['british airways ba3025', 'ba3025', 'ba 3025', 'british airways / ba3025', 'british airways, ba3025'],
           explanation: 'Hãng bay là "British Airways" và số hiệu chuyến bay là "BA3025".'
         }
@@ -96,7 +96,7 @@ Ali: Brilliant. See you then.`
           id: 'ex3_q1',
           sentencePrefix: '1. The youngest passenger is sitting in seat',
           sentenceSuffix: '.',
-          placeholder: 'e.g. 14 / fourteen',
+          placeholder: 'Điền câu trả lời...',
           acceptedAnswers: ['14', 'fourteen'],
           explanation: 'Băng đọc: "The youngest passenger is sitting in seat fourteen."'
         },
@@ -104,7 +104,7 @@ Ali: Brilliant. See you then.`
           id: 'ex3_q2',
           sentencePrefix: '2. There are',
           sentenceSuffix: 'passengers in first class.',
-          placeholder: 'e.g. 40 / forty',
+          placeholder: 'Điền câu trả lời...',
           acceptedAnswers: ['40', 'forty'],
           explanation: 'Băng đọc: "There are forty passengers in first class."'
         },
@@ -112,7 +112,7 @@ Ali: Brilliant. See you then.`
           id: 'ex3_q3',
           sentencePrefix: '3. There should be',
           sentenceSuffix: 'people on the bus.',
-          placeholder: 'e.g. 50 / fifty',
+          placeholder: 'Điền câu trả lời...',
           acceptedAnswers: ['50', 'fifty'],
           explanation: 'Băng đọc: "There should be fifty people on the bus."'
         },
@@ -120,7 +120,7 @@ Ali: Brilliant. See you then.`
           id: 'ex3_q4',
           sentencePrefix: '4. Her plane arrives at',
           sentenceSuffix: '.',
-          placeholder: 'e.g. 16:15 / sixteen fifteen',
+          placeholder: 'Điền câu trả lời...',
           acceptedAnswers: ['16:15', '16.15', 'sixteen fifteen', '4:15', '4.15', '4:15 pm', '4.15 pm'],
           explanation: 'Băng đọc: "Her plane arrives at sixteen fifteen (16:15)."'
         },
@@ -128,7 +128,7 @@ Ali: Brilliant. See you then.`
           id: 'ex3_q5',
           sentencePrefix: '5. Our train leaves at',
           sentenceSuffix: '.',
-          placeholder: 'e.g. 17:30 / seventeen thirty',
+          placeholder: 'Điền câu trả lời...',
           acceptedAnswers: ['17:30', '17.30', 'seventeen thirty', '5:30', '5.30', '5:30 pm', '5.30 pm'],
           explanation: 'Băng đọc: "Our train leaves at seventeen thirty (17:30)."'
         }
@@ -197,7 +197,7 @@ Speaker B: 15 Westbourne Road. That's W - E - S - T - B - O - U - R - N - E.`
           id: 'ex5_q1',
           label: 'PICK-UP DATE AND TIME: Wed 6th July,',
           prefix: '(1)',
-          placeholder: 'e.g. 3.30 a.m.',
+          placeholder: 'Điền câu trả lời...',
           acceptedAnswers: ['3.30 a.m.', '3:30 am', '3.30 am', '3:30 a.m.', '3.30', '3:30', '03:30', '3.30 in the morning'],
           explanation: 'Sam đặt đón taxi lúc sáng sớm: 3.30 a.m.'
         },
@@ -222,7 +222,7 @@ Speaker B: 15 Westbourne Road. That's W - E - S - T - B - O - U - R - N - E.`
           id: 'ex5_q4',
           label: 'POSTCODE:',
           prefix: '(4)',
-          placeholder: 'e.g. OX14 3HB',
+          placeholder: 'Mã bưu chính...',
           acceptedAnswers: ['ox14 3hb', 'ox143hb', 'ox 14 3hb'],
           explanation: 'Mã bưu chính đọc rõ: O - X - 1 - 4 - 3 - H - B.'
         },
@@ -278,7 +278,7 @@ Sam: Terminal 5, please.`
           id: 'ex6_q2', 
           prefix: '(2)', 
           isInput: true, 
-          placeholder: 'DDMMYYYY (e.g. 17121994)', 
+          placeholder: 'DDMMYYYY', 
           acceptedAnswers: ['17121994', '17/12/1994', '17 12 1994', '17-12-1994', '17th december 1994', '17 december 1994'],
           explanation: 'Ngày sinh: ngày 17 tháng 12 năm 1994 (17121994).'
         },
@@ -342,7 +342,7 @@ Passenger: At 13 Park Road, Brighton. Postcode is BN40 4GR.`
             label: 'Home address',
             suffix: 'Avenue, Cambridge',
             prefix: '(3)',
-            placeholder: 'e.g. 23 Cypress',
+            placeholder: 'Điền câu trả lời...',
             acceptedAnswers: ['23 cypress', '23 cypress avenue', 'cypress'],
             explanation: 'Địa chỉ nhà: 23 Cypress Avenue, Cambridge.'
           },
@@ -366,7 +366,7 @@ Passenger: At 13 Park Road, Brighton. Postcode is BN40 4GR.`
             id: 'ex7_q6',
             label: 'Meals',
             prefix: '(6)',
-            placeholder: 'e.g. Breakfast',
+            placeholder: 'Điền câu trả lời...',
             acceptedAnswers: ['breakfast', 'with breakfast', 'continental breakfast'],
             explanation: 'Khách đặt kèm bữa sáng (Breakfast).'
           },
@@ -374,7 +374,7 @@ Passenger: At 13 Park Road, Brighton. Postcode is BN40 4GR.`
             id: 'ex7_q7',
             label: 'Date of arrival',
             prefix: '(7)',
-            placeholder: 'e.g. Friday 16th April',
+            placeholder: 'Điền câu trả lời...',
             acceptedAnswers: ['friday 16th april', '16th april', 'friday 16 april', '16 april', 'friday, 16th april'],
             explanation: 'Ngày nhận phòng là Thứ Sáu ngày 16 tháng 4 (Friday 16th April).'
           }

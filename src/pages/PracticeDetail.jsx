@@ -1,9 +1,9 @@
-import React from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, BookOpen, AlertCircle } from 'lucide-react';
+import { ArrowLeft, BookOpen } from 'lucide-react';
 import ReadingHomeworkView from '../components/homework/ReadingHomeworkView';
 import ListeningHomeworkView from '../components/homework/ListeningHomeworkView';
 import SchoolPracticeView from '../components/homework/SchoolPracticeView';
+import PreIeltsListening1View from '../components/homework/PreIeltsListening1View';
 import SpeakingPracticeRoom from './SpeakingPracticeRoom';
 import { getPracticeDetailById, PRE_IELTS_READING_2_PRACTICE_DETAIL } from '../data/practiceData';
 
@@ -56,6 +56,21 @@ export default function PracticeDetail() {
     return (
       <ListeningHomeworkView
         homework={practice}
+        mode="practice"
+        parentPath="/practice"
+        parentLabel="Phòng Luyện tập"
+        storagePrefix="dream_practice_"
+        historyKey="dream_practice_history"
+      />
+    );
+  }
+
+  // Multi-section Listening exercises (e.g. Pre-IELTS Listening 1: Friends Abroad)
+  if (Array.isArray(practice?.exercises)) {
+    return (
+      <PreIeltsListening1View
+        homework={practice}
+        id={practice.id || id}
         mode="practice"
         parentPath="/practice"
         parentLabel="Phòng Luyện tập"
