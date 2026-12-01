@@ -2466,6 +2466,11 @@ export default function ReadingHomeworkView({
                           // Extract correct letters for this question after submit
                           const correctLetters = new Set();
                           if (qGraded) {
+                            const optionLettersSet = new Set(
+                              q.options
+                                .map((opt) => (opt.letter || opt.key || (typeof opt === 'string' ? opt.charAt(0) : '')).toUpperCase().trim())
+                                .filter(Boolean)
+                            );
                             const validOptions = [
                               ...(Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers : (q.acceptedAnswers ? [q.acceptedAnswers] : [])),
                               q.primaryAnswer,
@@ -2474,8 +2479,37 @@ export default function ReadingHomeworkView({
 
                             validOptions.forEach(item => {
                               const str = item.toString().trim().toUpperCase();
-                              const tokens = str.split(/[^A-Z0-9]+/).filter(t => t.length === 1);
-                              tokens.forEach(t => correctLetters.add(t));
+                              if (optionLettersSet.has(str)) {
+                                correctLetters.add(str);
+                                return;
+                              }
+
+                              const matchedByText = q.options.find((opt) => {
+                                const textVal = (opt.text || (typeof opt === 'string' ? opt : '')).toUpperCase().trim();
+                                return textVal && textVal === str;
+                              });
+                              if (matchedByText) {
+                                const letter = (matchedByText.letter || matchedByText.key || (typeof matchedByText === 'string' ? matchedByText.charAt(0) : '')).toUpperCase().trim();
+                                if (letter) correctLetters.add(letter);
+                                return;
+                              }
+
+                              const matchedByPrefix = q.options.find((opt) => {
+                                const letter = (opt.letter || opt.key || (typeof opt === 'string' ? opt.charAt(0) : '')).toUpperCase().trim();
+                                if (!letter) return false;
+                                const escaped = letter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                                return new RegExp(`^${escaped}[.):\\-]\\s*`).test(str);
+                              });
+                              if (matchedByPrefix) {
+                                const letter = (matchedByPrefix.letter || matchedByPrefix.key || (typeof matchedByPrefix === 'string' ? matchedByPrefix.charAt(0) : '')).toUpperCase().trim();
+                                if (letter) correctLetters.add(letter);
+                                return;
+                              }
+
+                              const tokens = str.replace(/\b(AND|OR)\b/g, ' ').split(/[^A-Z0-9]+/).filter(Boolean);
+                              if (tokens.length > 0 && tokens.every(t => optionLettersSet.has(t))) {
+                                tokens.forEach(t => correctLetters.add(t));
+                              }
                             });
                           }
 
@@ -2536,7 +2570,7 @@ export default function ReadingHomeworkView({
                                       onClick={() => handleOptionToggle(optLetter)}
                                       className={`text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-medium transition-all flex items-start gap-2.5 cursor-pointer ${optStyle}`}
                                     >
-                                      <span className={`w-5 h-5 ${maxChoices > 1 ? 'rounded-md' : 'rounded-full'} flex items-center justify-center text-xs font-black flex-shrink-0 transition-all ${badgeStyle}`}>
+                                      <span className={`${optLetter.length > 1 ? 'min-w-[28px] h-5 px-1.5 rounded-md' : `w-5 h-5 ${maxChoices > 1 ? 'rounded-md' : 'rounded-full'}`} flex items-center justify-center text-xs font-black flex-shrink-0 transition-all ${badgeStyle}`}>
                                         {isSelected && maxChoices > 1 && !qGraded ? (
                                           <Check size={12} strokeWidth={3} />
                                         ) : qGraded && correctLetters.has(optLetter.toUpperCase()) ? (

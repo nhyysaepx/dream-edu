@@ -174,6 +174,24 @@ export const HOMEWORK_LIST = [
     tag: 'Intermediate 5.5 - 6.5',
     isFeatured: true
   },
+  {
+    id: 'intermediate-reading-9',
+    levelId: 'ielts-foundation',
+    levelLabel: 'IELTS Intermediate',
+    session: 'Buổi 9',
+    skill: 'Reading',
+    title: 'Reading 9: The History of Tea & Sea Turtles',
+    description: 'Trọn bộ 2 bài đọc BTVN Reading 9 gồm 26 câu hỏi: Bài 1 (The history of tea: 13 câu Sentence Completion ONE WORD ONLY & True/False/Not Given) và Bài 2 (Leatherback and Loggerhead Turtles: 13 câu Matching Headings i–x & Short-answer Questions NO MORE THAN THREE WORDS).',
+    totalQuestions: 26,
+    duration: '40 - 50 phút',
+    status: 'open',
+    dueDate: 'Không giới hạn thời gian',
+    exercisesCount: 2,
+    passagesCount: 2,
+    audioTracksCount: 0,
+    tag: 'Intermediate 5.5 - 6.5',
+    isFeatured: true
+  },
 
   // ===========================================================================
   // BÀI TẬP VỀ NHÀ KỸ NĂNG SPEAKING (HOMEWORK SPEAKING WITH AI)
