@@ -12,6 +12,7 @@ import { PRE_IELTS_LISTENING_2_SET } from './sets/pre-ielts-listening-2.js';
 import { INTERMEDIATE_READING_6_SET } from './sets/intermediate-reading-6.js';
 import { INTERMEDIATE_LISTENING_6_SET } from './sets/intermediate-listening-6.js';
 import { INTERMEDIATE_READING_7_SET } from './sets/intermediate-reading-7.js';
+import { INTERMEDIATE_READING_9_SET } from './sets/intermediate-reading-9.js';
 import { IELTS_VOL1_TEST2_LISTENING_SET } from './sets/ielts-vol1-test2-listening.js';
 import { IELTS_VOL1_TEST2_READING_SET } from './sets/ielts-vol1-test2-reading.js';
 import { CEFR_B1_LISTENING_1_SET } from './sets/cefr-b1-listening-1.js';
@@ -38,6 +39,7 @@ export const DEFAULT_VOCAB_SETS = [
   INTERMEDIATE_READING_6_SET,
   INTERMEDIATE_LISTENING_6_SET,
   INTERMEDIATE_READING_7_SET,
+  INTERMEDIATE_READING_9_SET,
 
   // Lộ trình IELTS - IELTS Collection 1 (Test 2)
   IELTS_VOL1_TEST2_LISTENING_SET,

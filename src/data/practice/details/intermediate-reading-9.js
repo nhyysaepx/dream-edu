@@ -14,6 +14,9 @@ export const INTERMEDIATE_READING_9_PRACTICE_DETAIL = {
   session: 'Buổi 9 - Luyện tập trên lớp (In-Class Practice)',
   skill: 'Reading',
   skillBadge: 'IELTS Reading (TFNG, YNNG, Notes, Summary & Short Answer)',
+  vocabId: 'intermediate-reading-9',
+  vocabCount: 40,
+  vocabLabel: 'Học 40 từ vựng Reading 9',
   description:
     'Trọn bộ 3 bài đọc luyện tập Reading 9 gồm 39 câu hỏi: Bài 1 (An Important Language Development – Cuneiform: 13 câu True/False/Not Given & Notes Completion), Bài 2 (Why Good Ideas Fail: 13 câu True/False/Not Given & Notes Completion) và Bài 3 (Voyage of Going – Beyond the Blue Line 2: 13 câu Yes/No/Not Given, Summary Completion & Short-answer Questions).',
   totalQuestions: 39,

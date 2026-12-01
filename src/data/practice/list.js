@@ -148,6 +148,9 @@ export const PRACTICE_LIST = [
     passagesCount: 3,
     audioTracksCount: 0,
     tag: 'Intermediate 5.0 - 6.5',
+    vocabId: 'intermediate-reading-9',
+    vocabCount: 40,
+    vocabLabel: 'Học 40 từ vựng Reading 9',
     isFeatured: true
   },
   {
