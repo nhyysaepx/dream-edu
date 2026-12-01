@@ -1,4 +1,5 @@
 // Practice detail lookup function
+import { INTERMEDIATE_READING_9_PRACTICE_DETAIL } from './details/intermediate-reading-9.js';
 import { INTERMEDIATE_READING_8_PRACTICE_DETAIL } from './details/intermediate-reading-8.js';
 import { REVISION_MIDTERM_1_ENGLISH_12_PRACTICE_DETAIL } from './details/revision-midterm-1-english-12.js';
 import { IELTS_ADVANCED_READING_SUPPLEMENTARY_PRACTICE_DETAIL } from './details/ielts-advanced-reading-supplementary.js';
@@ -22,6 +23,9 @@ export function getPracticeDetailById(id) {
   const speakingItem = PRACTICE_LIST.find((p) => p.id === id && (p.skill === 'Speaking' || p.isSpeaking));
   if (speakingItem) {
     return speakingItem;
+  }
+  if (id === 'intermediate-reading-9' || id === 'ielts-intermediate-reading-9') {
+    return INTERMEDIATE_READING_9_PRACTICE_DETAIL;
   }
   if (id === 'intermediate-reading-8' || id === 'ielts-intermediate-reading-8') {
     return INTERMEDIATE_READING_8_PRACTICE_DETAIL;

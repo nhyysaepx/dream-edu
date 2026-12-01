@@ -132,6 +132,25 @@ export const PRACTICE_LIST = [
 
   // ==================== IELTS INTERMEDIATE ====================
   {
+    id: 'intermediate-reading-9',
+    category: 'ielts',
+    levelId: 'ielts-foundation',
+    levelLabel: 'IELTS Intermediate',
+    session: 'Buổi 9',
+    skill: 'Reading',
+    title: 'Reading 9: Cuneiform, Why Good Ideas Fail & Voyage of Going (TFNG, YNNG, Notes, Summary & Short Answer)',
+    description: 'Trọn bộ 3 bài đọc luyện tập Reading 9 gồm 39 câu hỏi: Bài 1 (An Important Language Development – Cuneiform: 13 câu True/False/Not Given & Notes Completion), Bài 2 (Why Good Ideas Fail: 13 câu True/False/Not Given & Notes Completion) và Bài 3 (Voyage of Going – Beyond the Blue Line 2: 13 câu Yes/No/Not Given, Summary Completion & Short-answer Questions).',
+    totalQuestions: 39,
+    duration: '55 - 70 phút',
+    status: 'open',
+    dueDate: 'Luyện tập trực tiếp trên lớp',
+    exercisesCount: 3,
+    passagesCount: 3,
+    audioTracksCount: 0,
+    tag: 'Intermediate 5.0 - 6.5',
+    isFeatured: true
+  },
+  {
     id: 'intermediate-reading-8',
     category: 'ielts',
     levelId: 'ielts-foundation',
