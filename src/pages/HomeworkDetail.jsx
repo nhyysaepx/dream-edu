@@ -24,6 +24,7 @@ export default function HomeworkDetail() {
   ) {
     return (
       <SchoolPracticeView
+        key={homework.id}
         practice={homework}
         mode="homework"
         parentPath="/homework"
@@ -36,16 +37,17 @@ export default function HomeworkDetail() {
 
   // If this is a Reading homework, render the specialized split-screen IELTS Reading component
   if (homework?.skill === 'Reading') {
-    return <ReadingHomeworkView homework={homework} />;
+    return <ReadingHomeworkView key={homework.id} homework={homework} />;
   }
 
   // If this is a modern Listening homework with passages, render the specialized Listening component
   if (homework?.skill === 'Listening' && homework?.passages) {
-    return <ListeningHomeworkView homework={homework} />;
+    return <ListeningHomeworkView key={homework.id} homework={homework} />;
   }
 
   return (
     <PreIeltsListening1View
+      key={homework?.id || id || 'pre-ielts-listening-1'}
       homework={homework}
       id={homework?.id || id || 'pre-ielts-listening-1'}
       mode="homework"

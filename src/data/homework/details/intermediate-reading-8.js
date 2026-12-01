@@ -7,6 +7,7 @@
 
 export const INTERMEDIATE_READING_8_DETAIL = {
   id: 'intermediate-reading-8',
+  requireVersionedStorage: true,
   title: 'HOMEWORK - Reading 8 - Festivals and Traditions (Songkran, Up Helly Aa & Inti Raymi)',
   level: 'IELTS Intermediate',
   levelId: 'ielts-foundation',

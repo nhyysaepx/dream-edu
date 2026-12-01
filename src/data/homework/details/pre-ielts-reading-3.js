@@ -4,6 +4,7 @@
 
 export const PRE_IELTS_READING_3_DETAIL = {
   id: 'pre-ielts-reading-3',
+  requireVersionedStorage: true,
   title: 'HOMEWORK - Reading 3 - Lifelong Learning, Apprenticeships & International Education',
   level: 'Pre IELTS',
   session: 'Buổi 3 - Pre-IELTS Reading (Supplementary Exercises)',

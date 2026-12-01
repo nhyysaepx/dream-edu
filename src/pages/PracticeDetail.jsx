@@ -26,6 +26,7 @@ export default function PracticeDetail() {
   ) {
     return (
       <SchoolPracticeView
+        key={practice.id}
         practice={practice}
         mode="practice"
         parentPath="/practice"
@@ -41,6 +42,7 @@ export default function PracticeDetail() {
   if (practice?.skill === 'Reading') {
     return (
       <ReadingHomeworkView
+        key={practice.id}
         homework={practice}
         mode="practice"
         parentPath="/practice"
@@ -55,6 +57,7 @@ export default function PracticeDetail() {
   if (practice?.skill === 'Listening') {
     return (
       <ListeningHomeworkView
+        key={practice.id}
         homework={practice}
         mode="practice"
         parentPath="/practice"
@@ -69,6 +72,7 @@ export default function PracticeDetail() {
   if (Array.isArray(practice?.exercises)) {
     return (
       <PreIeltsListening1View
+        key={practice.id || id}
         homework={practice}
         id={practice.id || id}
         mode="practice"

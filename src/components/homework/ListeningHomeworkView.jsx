@@ -29,6 +29,12 @@ import StudentBadge from '../StudentBadge';
 import { getStoredStudent } from '../../utils/studentStorage';
 import { submitHomeworkOrPracticeResult } from '../../services/submissionService';
 import { getMaxChoices, parseSelectedOptions } from './ReadingHomeworkView';
+import {
+  computeExerciseContentVersion,
+  validateAndLoadExerciseStorage,
+  saveExerciseDraft,
+  saveExerciseHistory,
+} from '../../utils/exerciseStorage';
 
 // Helper to normalize and check short-answer accuracy
 function checkAnswer(userAnswer, acceptedList = []) {
@@ -111,30 +117,35 @@ export default function ListeningHomeworkView({
   const homeworkId = homework?.id || 'intermediate-listening-6';
   const rawPassages = homework?.passages;
   const passages = useMemo(() => rawPassages || [], [rawPassages]);
+  const contentVersion = useMemo(() => computeExerciseContentVersion(homework), [homework]);
+
+  const [initialStorage] = useState(() =>
+    validateAndLoadExerciseStorage({
+      exercise: homework,
+      storagePrefix,
+      historyKey,
+    })
+  );
 
   const [activeTabId, setActiveTabId] = useState(passages[0]?.id || 'p1');
   const [evaluatedPassages, setEvaluatedPassages] = useState({});
-  const [answers, setAnswers] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`${storagePrefix}${homeworkId}_draft`);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [answers, setAnswers] = useState(() => initialStorage.answers);
+  const hasDirtyDraftRef = useRef(false);
 
-  const [isSubmitted, setIsSubmitted] = useState(() => {
-    try {
-      const history = localStorage.getItem(historyKey);
-      if (history) {
-        const parsed = JSON.parse(history);
-        return !!parsed[homeworkId];
-      }
-    } catch (e) {
-      void e;
-    }
-    return false;
-  });
+  const [isSubmitted, setIsSubmitted] = useState(() => initialStorage.isSubmitted);
+
+  useEffect(() => {
+    if (isSubmitted || !hasDirtyDraftRef.current) return;
+    const timer = setTimeout(() => {
+      saveExerciseDraft({
+        storagePrefix,
+        id: homeworkId,
+        answers,
+        contentVersion,
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [answers, isSubmitted, storagePrefix, homeworkId, contentVersion]);
 
   const [showResultsModal, setShowResultsModal] = useState(false);
   const [saveToast, setSaveToast] = useState(false);
@@ -169,6 +180,7 @@ export default function ListeningHomeworkView({
   // Handle text input change
   const handleInputChange = (fieldId, val) => {
     if (isSubmitted || evaluatedPassages[activeTabId]) return;
+    hasDirtyDraftRef.current = true;
     setAnswers(prev => ({
       ...prev,
       [fieldId]: val
@@ -178,6 +190,7 @@ export default function ListeningHomeworkView({
   // Handle multiple-choice selection
   const handleSelectChoice = (q, letter) => {
     if (isSubmitted || evaluatedPassages[q.passageId || activeTabId]) return;
+    hasDirtyDraftRef.current = true;
     const maxChoices = getMaxChoices(q);
     const userVal = answers[q.id] || '';
     const selectedLetters = parseSelectedOptions(userVal, q.options);
@@ -229,13 +242,14 @@ export default function ListeningHomeworkView({
 
   // Save draft
   const handleSaveDraft = () => {
-    try {
-      localStorage.setItem(`${storagePrefix}${homeworkId}_draft`, JSON.stringify(answers));
-      setSaveToast(true);
-      setTimeout(() => setSaveToast(false), 2500);
-    } catch (e) {
-      console.error(e);
-    }
+    saveExerciseDraft({
+      storagePrefix,
+      id: homeworkId,
+      answers,
+      contentVersion,
+    });
+    setSaveToast(true);
+    setTimeout(() => setSaveToast(false), 2500);
   };
 
   // Submit test
@@ -255,17 +269,23 @@ export default function ListeningHomeworkView({
     setIsSubmitted(true);
     setShowResultsModal(true);
 
-    try {
-      const history = JSON.parse(localStorage.getItem(historyKey) || '{}');
-      history[homeworkId] = {
+    saveExerciseHistory({
+      historyKey,
+      storagePrefix,
+      id: homeworkId,
+      entry: {
         score,
         total: totalQuestions,
         completedAt: new Date().toISOString()
-      };
-      localStorage.setItem(historyKey, JSON.stringify(history));
-    } catch (e) {
-      console.error(e);
-    }
+      },
+      contentVersion,
+    });
+    saveExerciseDraft({
+      storagePrefix,
+      id: homeworkId,
+      answers,
+      contentVersion,
+    });
 
     // Automatically send tracking data to Google Apps Script & Teacher Email
     try {
@@ -314,6 +334,7 @@ export default function ListeningHomeworkView({
   // Retake
   const handleRetake = () => {
     if (!window.confirm('Bạn có chắc muốn làm lại từ đầu? Bài làm hiện tại sẽ được đặt lại.')) return;
+    hasDirtyDraftRef.current = false;
     setIsSubmitted(false);
     setShowResultsModal(false);
     setSubmissionStatus(null);
@@ -342,6 +363,12 @@ export default function ListeningHomeworkView({
     } else {
       playWrongSound();
     }
+    saveExerciseDraft({
+      storagePrefix,
+      id: homeworkId,
+      answers,
+      contentVersion,
+    });
     setEvaluatedPassages(prev => ({
       ...prev,
       [passageId]: true
@@ -355,11 +382,12 @@ export default function ListeningHomeworkView({
     setAnswers(prev => {
       const next = { ...prev };
       qIds.forEach(id => delete next[id]);
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_draft`, JSON.stringify(next));
-      } catch (e) {
-        void e;
-      }
+      saveExerciseDraft({
+        storagePrefix,
+        id: homeworkId,
+        answers: next,
+        contentVersion,
+      });
       return next;
     });
     setEvaluatedPassages(prev => {

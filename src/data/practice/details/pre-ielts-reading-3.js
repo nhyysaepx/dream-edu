@@ -4,6 +4,7 @@
 
 export const PRE_IELTS_READING_3_PRACTICE_DETAIL = {
   id: 'pre-ielts-reading-3',
+  requireVersionedStorage: true,
   category: 'ielts',
   levelId: 'pre-ielts',
   levelLabel: 'Pre IELTS',

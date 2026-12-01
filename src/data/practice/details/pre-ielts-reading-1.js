@@ -3,6 +3,7 @@
 
 export const PRE_IELTS_READING_1_PRACTICE_DETAIL = {
   id: 'pre-ielts-reading-1',
+  requireVersionedStorage: true,
   title: 'PRACTICE - Reading 1 - Short-answer Questions',
   level: 'Pre IELTS',
   session: 'Buổi 1 - Luyện tập trên lớp (In-Class Practice)',

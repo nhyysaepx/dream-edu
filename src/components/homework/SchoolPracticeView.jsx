@@ -35,6 +35,13 @@ import { getStoredStudent } from '../../utils/studentStorage';
 import { submitHomeworkOrPracticeResult } from '../../services/submissionService';
 import { checkShortAnswer } from './ReadingHomeworkView';
 import FormattedText from './FormattedText';
+import {
+  computeExerciseContentVersion,
+  validateAndLoadExerciseStorage,
+  saveExerciseDraft,
+  saveExerciseGraded,
+  saveExerciseHistory,
+} from '../../utils/exerciseStorage';
 
 export { FormattedText };
 
@@ -119,6 +126,23 @@ export default function SchoolPracticeView({
   const isLive = Boolean(liveConfig);
   const navigate = useNavigate();
   const id = practice?.id || 'school-practice';
+  const contentVersion = useMemo(() => computeExerciseContentVersion(practice), [practice]);
+
+  const [initialStorage] = useState(() =>
+    isLive
+      ? {
+          contentVersion: computeExerciseContentVersion(practice),
+          answers: liveConfig?.initialAnswers || {},
+          gradedMap: {},
+          isSubmitted: Boolean(liveConfig?.forceRevealed),
+        }
+      : validateAndLoadExerciseStorage({
+          exercise: practice,
+          storagePrefix,
+          historyKey,
+          gradedKeySuffix: '_graded_exercises',
+        })
+  );
 
   // Student info state
   const [student, setStudent] = useState(() => getStoredStudent());
@@ -126,30 +150,14 @@ export default function SchoolPracticeView({
   const startTimeRef = useRef(Date.now());
 
   // Answers state
-  const [answers, setAnswers] = useState(() => {
-    if (liveConfig?.initialAnswers) return liveConfig.initialAnswers;
-    if (isLive) return {};
-    try {
-      const saved = localStorage.getItem(`${storagePrefix}${id}_draft`);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [answers, setAnswers] = useState(() => initialStorage.answers);
+  const hasDirtyDraftRef = useRef(false);
 
   // Track per-exercise graded state: { [exerciseKey]: { score, total, percentage, gradedAt } }
-  const [gradedExercises, setGradedExercises] = useState(() => {
-    if (isLive) return {};
-    try {
-      const saved = localStorage.getItem(`${storagePrefix}${id}_graded_exercises`);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [gradedExercises, setGradedExercises] = useState(() => initialStorage.gradedMap);
 
   // Global full-test submission state
-  const [isSubmitted, setIsSubmitted] = useState(() => Boolean(liveConfig?.forceRevealed));
+  const [isSubmitted, setIsSubmitted] = useState(() => initialStorage.isSubmitted);
   const [showResultsModal, setShowResultsModal] = useState(false);
   const [submissionStatus, setSubmissionStatus] = useState(null);
   const [saveToast, setSaveToast] = useState(false);
@@ -193,45 +201,30 @@ export default function SchoolPracticeView({
     return !!gradedExercises[key];
   }, [isLive, liveConfig?.showAnswerOverride, isSubmitted, gradedExercises]);
 
-  // Load previous submission from history if available
-  useEffect(() => {
-    if (isLive) return;
-    try {
-      const historyStr = localStorage.getItem(historyKey);
-      if (historyStr) {
-        const historyObj = JSON.parse(historyStr);
-        if (historyObj[id] && historyObj[id].answers) {
-          setAnswers(historyObj[id].answers);
-          setIsSubmitted(true);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load history:', e);
-    }
-  }, [id, historyKey, isLive]);
-
   // Auto-save draft every 2 seconds if answers changed
   useEffect(() => {
-    if (isSubmitted || isLive) return;
+    if (isSubmitted || isLive || !hasDirtyDraftRef.current) return;
     const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(`${storagePrefix}${id}_draft`, JSON.stringify(answers));
-      } catch (e) {
-        console.error('Failed to auto-save draft:', e);
-      }
+      saveExerciseDraft({
+        storagePrefix,
+        id,
+        answers,
+        contentVersion,
+      });
     }, 2000);
     return () => clearTimeout(timer);
-  }, [answers, isSubmitted, isLive, storagePrefix, id]);
+  }, [answers, isSubmitted, isLive, storagePrefix, id, contentVersion]);
 
   // Handle manual save draft
   const handleSaveDraft = () => {
-    try {
-      localStorage.setItem(`${storagePrefix}${id}_draft`, JSON.stringify(answers));
-      setSaveToast(true);
-      setTimeout(() => setSaveToast(false), 2500);
-    } catch (e) {
-      console.error('Failed to save draft:', e);
-    }
+    saveExerciseDraft({
+      storagePrefix,
+      id,
+      answers,
+      contentVersion,
+    });
+    setSaveToast(true);
+    setTimeout(() => setSaveToast(false), 2500);
   };
 
   // Handle answer change
@@ -240,6 +233,7 @@ export default function SchoolPracticeView({
     const targetQ = allQuestions.find(q => q.id === questionId);
     if (targetQ && isQuestionGraded(targetQ)) return;
 
+    hasDirtyDraftRef.current = true;
     setAnswers(prev => ({
       ...prev,
       [questionId]: value
@@ -291,10 +285,20 @@ export default function SchoolPracticeView({
       }
     };
     setGradedExercises(updatedGraded);
-    try {
-      localStorage.setItem(`${storagePrefix}${id}_graded_exercises`, JSON.stringify(updatedGraded));
-    } catch (e) {
-      console.error('Failed to save graded exercises:', e);
+    if (!isLive) {
+      saveExerciseGraded({
+        storagePrefix,
+        id,
+        suffix: '_graded_exercises',
+        gradedMap: updatedGraded,
+        contentVersion,
+      });
+      saveExerciseDraft({
+        storagePrefix,
+        id,
+        answers,
+        contentVersion,
+      });
     }
 
     // Auto expand explanations for all questions in this exercise
@@ -325,10 +329,13 @@ export default function SchoolPracticeView({
       exerciseQuestions.forEach(q => {
         delete next[q.id];
       });
-      try {
-        localStorage.setItem(`${storagePrefix}${id}_draft`, JSON.stringify(next));
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExerciseDraft({
+          storagePrefix,
+          id,
+          answers: next,
+          contentVersion,
+        });
       }
       return next;
     });
@@ -337,10 +344,14 @@ export default function SchoolPracticeView({
     setGradedExercises(prev => {
       const next = { ...prev };
       delete next[exerciseKey];
-      try {
-        localStorage.setItem(`${storagePrefix}${id}_graded_exercises`, JSON.stringify(next));
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExerciseGraded({
+          storagePrefix,
+          id,
+          suffix: '_graded_exercises',
+          gradedMap: next,
+          contentVersion,
+        });
       }
       return next;
     });
@@ -467,20 +478,25 @@ export default function SchoolPracticeView({
       }
     });
 
-    try {
-      const historyStr = localStorage.getItem(historyKey) || '{}';
-      const historyObj = JSON.parse(historyStr);
-      historyObj[id] = {
+    saveExerciseHistory({
+      historyKey,
+      storagePrefix,
+      id,
+      entry: {
         answers,
         score: correctCount,
         total,
         percentage,
         submittedAt: new Date().toISOString()
-      };
-      localStorage.setItem(historyKey, JSON.stringify(historyObj));
-    } catch (e) {
-      console.error('Failed to save to history:', e);
-    }
+      },
+      contentVersion,
+    });
+    saveExerciseDraft({
+      storagePrefix,
+      id,
+      answers,
+      contentVersion,
+    });
 
     if (student && student.name) {
       submitHomeworkOrPracticeResult({
@@ -509,7 +525,7 @@ export default function SchoolPracticeView({
     } else {
       playWrongSound();
     }
-  }, [isSubmitted, isLive, liveConfig, totalQuestionsCount, answeredCount, answers, mode, student, allQuestions, evaluationResults, historyKey, id, practice.title]);
+  }, [isSubmitted, isLive, liveConfig, totalQuestionsCount, answeredCount, answers, mode, student, allQuestions, evaluationResults, historyKey, storagePrefix, id, practice.title, contentVersion]);
 
   const lastForceTickRef = useRef(liveConfig?.forceSubmitTick || 0);
   useEffect(() => {
@@ -525,6 +541,7 @@ export default function SchoolPracticeView({
     const confirmReset = window.confirm('Bạn có chắc chắn muốn làm lại toàn bộ đề từ đầu? Toàn bộ câu trả lời và điểm số từng bài sẽ được xoá.');
     if (!confirmReset) return;
 
+    hasDirtyDraftRef.current = false;
     setAnswers({});
     setGradedExercises({});
     setIsSubmitted(false);

@@ -38,6 +38,15 @@ import StudentBadge from '../StudentBadge';
 import { getStoredStudent } from '../../utils/studentStorage';
 import { submitHomeworkOrPracticeResult } from '../../services/submissionService';
 import FormattedText from './FormattedText';
+import {
+  computeExerciseContentVersion,
+  validateAndLoadExerciseStorage,
+  saveExerciseDraft,
+  saveExerciseGraded,
+  saveExerciseHistory,
+  saveExerciseNotes,
+  saveExercisePassageHtml,
+} from '../../utils/exerciseStorage';
 
 // Determine how many options can be selected for multiple-choice questions
 export function getMaxChoices(q) {
@@ -303,24 +312,42 @@ export default function ReadingHomeworkView({
   const isLive = Boolean(liveConfig);
   const navigate = useNavigate();
   const homeworkId = homework.id;
+  const contentVersion = useMemo(() => computeExerciseContentVersion(homework), [homework]);
+
+  const [initialStorage] = useState(() => {
+    if (isLive) {
+      const defaultHtmls = {};
+      homework.passages?.forEach((p) => {
+        defaultHtmls[p.id] = formatPassageToHtml(p.content, p.title);
+      });
+      return {
+        contentVersion: computeExerciseContentVersion(homework),
+        answers: liveConfig?.initialAnswers || {},
+        gradedMap: {},
+        notes: {},
+        isSubmitted: Boolean(liveConfig?.forceRevealed),
+        htmls: defaultHtmls,
+      };
+    }
+    return validateAndLoadExerciseStorage({
+      exercise: homework,
+      storagePrefix,
+      historyKey,
+      gradedKeySuffix: '_graded_passages',
+      includeHtmls: true,
+      cleanHtmlFn: cleanPassageHtml,
+    });
+  });
 
   // Active Passage Tab (p1 or p2)
   const [activePassageId, setActivePassageId] = useState(homework.passages?.[0]?.id || 'p1');
 
   // Answers state: { [qId]: string }
-  const [answers, setAnswers] = useState(() => {
-    if (liveConfig?.initialAnswers) return liveConfig.initialAnswers;
-    if (isLive) return {};
-    try {
-      const saved = localStorage.getItem(`${storagePrefix}${homeworkId}_draft`);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [answers, setAnswers] = useState(() => initialStorage.answers);
+  const hasDirtyDraftRef = useRef(false);
 
   // Submission state
-  const [isSubmitted, setIsSubmitted] = useState(() => Boolean(liveConfig?.forceRevealed));
+  const [isSubmitted, setIsSubmitted] = useState(() => initialStorage.isSubmitted);
   const [saveToast, setSaveToast] = useState(false);
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'wrong_only' | 'p1' | 'p2'
   const [fontSize, setFontSize] = useState('base'); // 'sm' | 'base' | 'lg'
@@ -339,6 +366,20 @@ export default function ReadingHomeworkView({
     setShowStudentModal(true);
   }, [isLive]);
 
+  // Auto-save draft after user modifies any answer so graded/in-progress answers are never lost on reload
+  useEffect(() => {
+    if (isLive || isSubmitted || !hasDirtyDraftRef.current) return;
+    const timer = setTimeout(() => {
+      saveExerciseDraft({
+        storagePrefix,
+        id: homeworkId,
+        answers,
+        contentVersion,
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [answers, isLive, isSubmitted, storagePrefix, homeworkId, contentVersion]);
+
   // Ref to the passage container for text selection
   const passageContainerRef = useRef(null);
   // Ref to the passage scroll container
@@ -353,37 +394,16 @@ export default function ReadingHomeworkView({
   const [copyToast, setCopyToast] = useState(false);
 
   // Notes state: { [noteId]: { id, passageId, text, content, createdAt } }
-  const [notes, setNotes] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`${storagePrefix}${homeworkId}_notes`);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [notes, setNotes] = useState(() => initialStorage.notes);
 
   // Dedicated Notes Column Visibility (default is closed, only opens when student has notes or creates one)
   const [isNotesColumnOpen, setIsNotesColumnOpen] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`${storagePrefix}${homeworkId}_notes`);
-      if (!saved) return false;
-      const parsedNotes = JSON.parse(saved);
-      const initialPassageId = homework.passages?.[0]?.id || 'p1';
-      return Object.values(parsedNotes).some(n => n.passageId === initialPassageId);
-    } catch {
-      return false;
-    }
+    const initialPassageId = homework.passages?.[0]?.id || 'p1';
+    return Object.values(initialStorage.notes || {}).some(n => n.passageId === initialPassageId);
   });
 
   // Per-passage modular grading state: { [passageId]: { score, total, percentage, gradedAt } }
-  const [gradedPassages, setGradedPassages] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`${storagePrefix}${homeworkId}_graded_passages`);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [gradedPassages, setGradedPassages] = useState(() => initialStorage.gradedMap);
 
   // Track expanded explanations per passage & individually
   const [expandedPassageExplanations, setExpandedPassageExplanations] = useState({});
@@ -413,46 +433,10 @@ export default function ReadingHomeworkView({
   const [passageHtmls, setPassageHtmls] = useState(() => {
     const initial = {};
     homework.passages?.forEach(p => {
-      const saved = localStorage.getItem(`${storagePrefix}${homeworkId}_${p.id}_html`);
-      initial[p.id] = cleanPassageHtml(saved, p.content, p.title);
+      initial[p.id] = initialStorage.htmls?.[p.id] || formatPassageToHtml(p.content, p.title);
     });
     return initial;
   });
-
-  // Auto-clean any corrupt/empty mark tags and repair damaged HTML from local storage on mount
-  useEffect(() => {
-    homework.passages?.forEach(p => {
-      const key = `${storagePrefix}${homeworkId}_${p.id}_html`;
-      try {
-        const val = localStorage.getItem(key);
-        if (val) {
-          const cleaned = cleanPassageHtml(val, p.content, p.title);
-          if (cleaned !== val) {
-            localStorage.setItem(key, cleaned);
-            setPassageHtmls(prev => ({ ...prev, [p.id]: cleaned }));
-          }
-        }
-      } catch (e) {
-        console.error(e);
-      }
-    });
-  }, [homeworkId, homework.passages, storagePrefix]);
-
-  // Load past submission from history if exists
-  useEffect(() => {
-    if (isLive) return;
-    try {
-      const history = localStorage.getItem(historyKey);
-      if (history) {
-        const parsed = JSON.parse(history);
-        if (parsed[homeworkId]) {
-          setIsSubmitted(true);
-        }
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }, [homeworkId, historyKey, isLive]);
 
   // Keep page anchored at top on mount so header/tabs are fully visible
   useEffect(() => {
@@ -807,10 +791,20 @@ export default function ReadingHomeworkView({
     };
 
     setGradedPassages(updatedGraded);
-    try {
-      localStorage.setItem(`${storagePrefix}${homeworkId}_graded_passages`, JSON.stringify(updatedGraded));
-    } catch (e) {
-      console.error('Failed to save graded passages:', e);
+    if (!isLive) {
+      saveExerciseGraded({
+        storagePrefix,
+        id: homeworkId,
+        suffix: '_graded_passages',
+        gradedMap: updatedGraded,
+        contentVersion,
+      });
+      saveExerciseDraft({
+        storagePrefix,
+        id: homeworkId,
+        answers,
+        contentVersion,
+      });
     }
 
     setExpandedPassageExplanations(prev => ({
@@ -823,7 +817,7 @@ export default function ReadingHomeworkView({
     } else {
       playWrongSound();
     }
-  }, [homework.passages, activePassage, allQuestions, answers, evaluationResults.results, gradedPassages, storagePrefix, homeworkId]);
+  }, [homework.passages, activePassage, allQuestions, answers, evaluationResults.results, gradedPassages, isLive, storagePrefix, homeworkId, contentVersion]);
 
   const handleResetPassage = useCallback((passageId) => {
     const targetPassage = homework.passages?.find(p => p.id === passageId) || activePassage;
@@ -838,10 +832,13 @@ export default function ReadingHomeworkView({
       passageQuestions.forEach(q => {
         delete next[q.id];
       });
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_draft`, JSON.stringify(next));
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExerciseDraft({
+          storagePrefix,
+          id: homeworkId,
+          answers: next,
+          contentVersion,
+        });
       }
       return next;
     });
@@ -849,10 +846,14 @@ export default function ReadingHomeworkView({
     setGradedPassages(prev => {
       const next = { ...prev };
       delete next[passageId];
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_graded_passages`, JSON.stringify(next));
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExerciseGraded({
+          storagePrefix,
+          id: homeworkId,
+          suffix: '_graded_passages',
+          gradedMap: next,
+          contentVersion,
+        });
       }
       return next;
     });
@@ -862,7 +863,7 @@ export default function ReadingHomeworkView({
       delete next[passageId];
       return next;
     });
-  }, [homework.passages, activePassage, allQuestions, storagePrefix, homeworkId]);
+  }, [homework.passages, activePassage, allQuestions, isLive, storagePrefix, homeworkId, contentVersion]);
 
   const handleNextPassage = useCallback((currentPassageId) => {
     const currentIdx = homework.passages?.findIndex(p => p.id === currentPassageId);
@@ -899,6 +900,7 @@ export default function ReadingHomeworkView({
   // Handle Input Change for answers
   const handleInputChange = (qId, val) => {
     if (isQuestionLocked(qId)) return;
+    hasDirtyDraftRef.current = true;
     setActiveQuestionId(qId);
     setAnswers(prev => ({
       ...prev,
@@ -918,13 +920,17 @@ export default function ReadingHomeworkView({
         ...prev,
         [activePassageId]: currentHtml
       }));
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_${activePassageId}_html`, currentHtml);
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExercisePassageHtml({
+          storagePrefix,
+          id: homeworkId,
+          passageId: activePassageId,
+          html: currentHtml,
+          contentVersion,
+        });
       }
     }
-  }, [activePassageId, homeworkId, storagePrefix]);
+  }, [activePassageId, homeworkId, storagePrefix, isLive, contentVersion]);
 
   // Text selection listener on the passage
   const handlePassageMouseUp = useCallback((e) => {
@@ -1055,10 +1061,14 @@ export default function ReadingHomeworkView({
         ...prev,
         [activePassageId]: newHtml
       }));
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_${activePassageId}_html`, newHtml);
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExercisePassageHtml({
+          storagePrefix,
+          id: homeworkId,
+          passageId: activePassageId,
+          html: newHtml,
+          contentVersion,
+        });
       }
     } else if (!success || !mark.textContent || !mark.textContent.trim()) {
       unwrapElement(mark);
@@ -1128,10 +1138,14 @@ export default function ReadingHomeworkView({
         ...prev,
         [activePassageId]: newHtml
       }));
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_${activePassageId}_html`, newHtml);
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExercisePassageHtml({
+          storagePrefix,
+          id: homeworkId,
+          passageId: activePassageId,
+          html: newHtml,
+          contentVersion,
+        });
       }
     } else if (!success || !mark.textContent || !mark.textContent.trim()) {
       unwrapElement(mark);
@@ -1155,10 +1169,8 @@ export default function ReadingHomeworkView({
 
     setNotes(prev => {
       const updated = { ...prev, [noteId]: newNote };
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_notes`, JSON.stringify(updated));
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExerciseNotes({ storagePrefix, id: homeworkId, notes: updated, contentVersion });
       }
       return updated;
     });
@@ -1223,10 +1235,8 @@ export default function ReadingHomeworkView({
           content: draftNoteContent
         }
       };
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_notes`, JSON.stringify(updated));
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExerciseNotes({ storagePrefix, id: homeworkId, notes: updated, contentVersion });
       }
       return updated;
     });
@@ -1250,10 +1260,8 @@ export default function ReadingHomeworkView({
     setNotes(prev => {
       const next = { ...prev };
       delete next[noteId];
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_notes`, JSON.stringify(next));
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExerciseNotes({ storagePrefix, id: homeworkId, notes: next, contentVersion });
       }
       const remaining = Object.values(next).filter(n => n.passageId === activePassageId);
       if (remaining.length === 0) {
@@ -1282,10 +1290,8 @@ export default function ReadingHomeworkView({
       Object.keys(next).forEach(k => {
         if (next[k].passageId === activePassageId) delete next[k];
       });
-      try {
-        localStorage.setItem(`${storagePrefix}${homeworkId}_notes`, JSON.stringify(next));
-      } catch (e) {
-        console.error(e);
+      if (!isLive) {
+        saveExerciseNotes({ storagePrefix, id: homeworkId, notes: next, contentVersion });
       }
       return next;
     });
@@ -1328,7 +1334,9 @@ export default function ReadingHomeworkView({
         Object.keys(next).forEach(k => {
           if (next[k].passageId === activePassageId) delete next[k];
         });
-        localStorage.setItem(`${storagePrefix}${homeworkId}_notes`, JSON.stringify(next));
+        if (!isLive) {
+          saveExerciseNotes({ storagePrefix, id: homeworkId, notes: next, contentVersion });
+        }
         return next;
       });
     } catch (e) {
@@ -1341,13 +1349,14 @@ export default function ReadingHomeworkView({
 
   // Save Draft
   const handleSaveDraft = () => {
-    try {
-      localStorage.setItem(`${storagePrefix}${homeworkId}_draft`, JSON.stringify(answers));
-      setSaveToast(true);
-      setTimeout(() => setSaveToast(false), 2500);
-    } catch (e) {
-      console.error(e);
-    }
+    saveExerciseDraft({
+      storagePrefix,
+      id: homeworkId,
+      answers,
+      contentVersion,
+    });
+    setSaveToast(true);
+    setTimeout(() => setSaveToast(false), 2500);
   };
 
   // Submit Homework
@@ -1383,18 +1392,23 @@ export default function ReadingHomeworkView({
 
     setIsSubmitted(true);
 
-    try {
-      const currentHistory = JSON.parse(localStorage.getItem(historyKey) || '{}');
-      currentHistory[homeworkId] = {
+    saveExerciseHistory({
+      historyKey,
+      storagePrefix,
+      id: homeworkId,
+      entry: {
         score: evaluationResults.correctCount,
         total: evaluationResults.totalCount,
         submittedAt: new Date().toISOString()
-      };
-      localStorage.setItem(historyKey, JSON.stringify(currentHistory));
-      localStorage.setItem(`${storagePrefix}${homeworkId}_draft`, JSON.stringify(answers));
-    } catch (e) {
-      console.error(e);
-    }
+      },
+      contentVersion,
+    });
+    saveExerciseDraft({
+      storagePrefix,
+      id: homeworkId,
+      answers,
+      contentVersion,
+    });
 
     // Automatically send tracking data to Google Apps Script & Teacher Email
     try {
@@ -1438,7 +1452,7 @@ export default function ReadingHomeworkView({
     } else {
       playWrongSound();
     }
-  }, [isSubmitted, isLive, liveConfig, answeredCount, allQuestions, answers, student, historyKey, homeworkId, evaluationResults, storagePrefix, homework.title, mode]);
+  }, [isSubmitted, isLive, liveConfig, answeredCount, allQuestions, answers, student, historyKey, homeworkId, evaluationResults, storagePrefix, homework.title, mode, contentVersion]);
 
   // Trigger auto-submit when teacher forces collection or timer expires in Live Room
   const lastForceTickRef = useRef(liveConfig?.forceSubmitTick || 0);
@@ -1455,6 +1469,7 @@ export default function ReadingHomeworkView({
     const confirmReset = window.confirm('Bạn có chắc chắn muốn làm lại bài tập này từ đầu không? Dữ liệu câu trả lời sẽ được làm mới.');
     if (!confirmReset) return;
 
+    hasDirtyDraftRef.current = false;
     setAnswers({});
     setIsSubmitted(false);
     setGradedPassages({});

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
   Search, 
@@ -21,6 +21,7 @@ import {
   Mic
 } from 'lucide-react';
 import { PRACTICE_CATEGORIES, PRACTICE_LIST } from '../data/practiceData';
+import { sanitizeHistoryMap } from '../utils/exerciseStorage';
 
 export default function Practice() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -40,18 +41,22 @@ export default function Practice() {
   const [searchQuery, setSearchQuery] = useState('');
   
   // Submission history from localStorage
-  const [practiceHistory, setPracticeHistory] = useState({});
-
-  useEffect(() => {
+  const [practiceHistory] = useState(() => {
     try {
       const savedHistory = localStorage.getItem('dream_practice_history');
       if (savedHistory) {
-        setPracticeHistory(JSON.parse(savedHistory));
+        return sanitizeHistoryMap(
+          JSON.parse(savedHistory),
+          PRACTICE_LIST,
+          'dream_practice_',
+          'dream_practice_history'
+        );
       }
     } catch (e) {
       console.error('Error reading practice history:', e);
     }
-  }, []);
+    return {};
+  });
 
   // When changing primary category, do NOT pre-select any level (revealing sub-level options)
   const handleCategoryChange = (catId) => {

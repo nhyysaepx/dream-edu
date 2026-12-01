@@ -4,6 +4,7 @@
 
 export const INTERMEDIATE_READING_8_PRACTICE_DETAIL = {
   id: 'intermediate-reading-8',
+  requireVersionedStorage: true,
   title: 'PRACTICE - Reading 8 - Venice Carnival & Swallows in Migration',
   level: 'IELTS Intermediate',
   levelId: 'ielts-foundation',

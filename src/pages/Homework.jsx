@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
   Search, 
@@ -14,6 +14,7 @@ import {
   Mic
 } from 'lucide-react';
 import { HOMEWORK_LEVELS, HOMEWORK_LIST } from '../data/homeworkData';
+import { sanitizeHistoryMap } from '../utils/exerciseStorage';
 
 export default function Homework() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -29,18 +30,22 @@ export default function Homework() {
   });
   const [activeSkill, setActiveSkill] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [submissionHistory, setSubmissionHistory] = useState({});
-
-  useEffect(() => {
+  const [submissionHistory] = useState(() => {
     try {
       const savedHistory = localStorage.getItem('dream_homework_history');
       if (savedHistory) {
-        setSubmissionHistory(JSON.parse(savedHistory));
+        return sanitizeHistoryMap(
+          JSON.parse(savedHistory),
+          HOMEWORK_LIST,
+          'dream_hw_',
+          'dream_homework_history'
+        );
       }
     } catch (e) {
       console.error('Error reading homework history:', e);
     }
-  }, []);
+    return {};
+  });
 
   // Filter homework assignments
   const filteredHomework = HOMEWORK_LIST.filter(item => {

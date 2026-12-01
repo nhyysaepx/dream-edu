@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -17,6 +17,13 @@ import StudentRequiredModal from '../StudentRequiredModal';
 import StudentBadge from '../StudentBadge';
 import { getStoredStudent } from '../../utils/studentStorage';
 import { submitHomeworkOrPracticeResult } from '../../services/submissionService';
+import {
+  computeExerciseContentVersion,
+  validateAndLoadExerciseStorage,
+  saveExerciseDraft,
+  saveExerciseCircled,
+  saveExerciseHistory,
+} from '../../utils/exerciseStorage';
 
 function normalizeText(text) {
   if (!text) return '';
@@ -40,27 +47,29 @@ export default function PreIeltsListening1View({
 }) {
   const isLive = Boolean(liveConfig);
   const navigate = useNavigate();
+  const normalizedExercise = useMemo(() => ({ ...(homework || {}), id }), [homework, id]);
+  const contentVersion = useMemo(() => computeExerciseContentVersion(normalizedExercise), [normalizedExercise]);
 
-  const [answers, setAnswers] = useState(() => {
-    if (liveConfig?.initialAnswers) return liveConfig.initialAnswers;
-    if (isLive) return {};
-    try {
-      const saved = localStorage.getItem(`${storagePrefix}${id}_draft`);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const totalQuestions = 29;
 
-  const [circledNumbers, setCircledNumbers] = useState(() => {
-    if (isLive) return [];
-    try {
-      const saved = localStorage.getItem(`${storagePrefix}${id}_circled`);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [initialStorage] = useState(() =>
+    isLive
+      ? {
+          contentVersion: computeExerciseContentVersion(normalizedExercise),
+          answers: liveConfig?.initialAnswers || {},
+          circled: [],
+        }
+      : validateAndLoadExerciseStorage({
+          exercise: normalizedExercise,
+          storagePrefix,
+          historyKey,
+          expectedTotalQuestions: totalQuestions,
+        })
+  );
+
+  const [answers, setAnswers] = useState(() => initialStorage.answers);
+
+  const [circledNumbers, setCircledNumbers] = useState(() => initialStorage.circled || []);
 
   const [isSubmitted, setIsSubmitted] = useState(() => Boolean(liveConfig?.forceRevealed));
   const [showResultsModal, setShowResultsModal] = useState(false);
@@ -102,14 +111,10 @@ export default function PreIeltsListening1View({
   };
 
   const handleSaveDraft = () => {
-    try {
-      localStorage.setItem(`${storagePrefix}${id}_draft`, JSON.stringify(answers));
-      localStorage.setItem(`${storagePrefix}${id}_circled`, JSON.stringify(circledNumbers));
-      setSaveToast(true);
-      setTimeout(() => setSaveToast(false), 2500);
-    } catch (e) {
-      console.error(e);
-    }
+    saveExerciseDraft({ storagePrefix, id, answers, contentVersion });
+    saveExerciseCircled({ storagePrefix, id, circledNumbers, contentVersion });
+    setSaveToast(true);
+    setTimeout(() => setSaveToast(false), 2500);
   };
 
   const isCorrect = useCallback(
@@ -121,8 +126,6 @@ export default function PreIeltsListening1View({
     },
     [answers]
   );
-
-  const totalQuestions = 29;
 
   const calculateScore = useCallback(() => {
     let score = 0;
@@ -195,17 +198,19 @@ export default function PreIeltsListening1View({
     setIsSubmitted(true);
     setShowResultsModal(true);
 
-    try {
-      const history = JSON.parse(localStorage.getItem(historyKey) || '{}');
-      history[id] = {
+    saveExerciseHistory({
+      historyKey,
+      storagePrefix,
+      id,
+      entry: {
         score: finalScore,
         total: totalQuestions,
         completedAt: new Date().toISOString()
-      };
-      localStorage.setItem(historyKey, JSON.stringify(history));
-    } catch (e) {
-      console.error(e);
-    }
+      },
+      contentVersion,
+    });
+    saveExerciseDraft({ storagePrefix, id, answers, contentVersion });
+    saveExerciseCircled({ storagePrefix, id, circledNumbers, contentVersion });
 
     try {
       const percentage = totalQuestions > 0 ? Math.round((finalScore / totalQuestions) * 100) : 0;
@@ -246,7 +251,10 @@ export default function PreIeltsListening1View({
     historyKey,
     totalQuestions,
     homework.title,
-    mode
+    mode,
+    storagePrefix,
+    circledNumbers,
+    contentVersion
   ]);
 
   const lastForceTickRef = useRef(liveConfig?.forceSubmitTick || 0);
