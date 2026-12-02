@@ -27,6 +27,7 @@ import { INTERMEDIATE_LISTENING_6_DETAIL } from './details/intermediate-listenin
 import { UNIT_4_GLOBAL_SUCCESS_9_PRACTICE_DETAIL } from '../practice/details/unit-4-global-success-9.js';
 import { REVISION_MIDTERM_1_ENGLISH_10_PRACTICE_DETAIL } from '../practice/details/revision-midterm-1-english-10.js';
 import { PRE_IELTS_READING_3_DETAIL } from './details/pre-ielts-reading-3.js';
+import { PRE_IELTS_EXTRA_SESSION_2_DETAIL } from './details/pre-ielts-extra-session-2.js';
 import { HOMEWORK_LIST } from './list.js';
 
 export function getHomeworkDetailById(id) {
@@ -79,6 +80,9 @@ export function getHomeworkDetailById(id) {
   }
   if (id === 'intermediate-reading-6-ex10') {
     return INTERMEDIATE_READING_6_EX10_DETAIL;
+  }
+  if (id === 'pre-ielts-extra-session-2') {
+    return PRE_IELTS_EXTRA_SESSION_2_DETAIL;
   }
   if (id === 'pre-ielts-listening-2') {
     return PRE_IELTS_LISTENING_2_DETAIL;

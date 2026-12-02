@@ -97,6 +97,24 @@ export const HOMEWORK_LIST = [
     vocabLabel: 'Học 30 từ vựng Reading 3'
   },
   {
+    id: 'pre-ielts-extra-session-2',
+    levelId: 'pre-ielts',
+    levelLabel: 'Pre IELTS',
+    session: 'Extra Session 2',
+    skill: 'Listening',
+    title: 'Extra Session 2: Listening & Vocabulary (Unit 2 & Unit 3)',
+    description: 'Trọn bộ bài tập về nhà Extra Session 2 gồm 17 bài tập (110 câu hỏi) chia theo 2 chuyên đề: Unit 2 (Phân biệt âm, đánh vần tên & mã bưu chính, từ vựng đồ ăn và xu hướng ăn uống — Tracks 2.1–2.8) và Unit 3 (Từ vựng tài chính, từ đồng nghĩa, cụm từ chuyển ý và bài giảng lịch sử tiền tệ — Tracks 3.1–3.3).',
+    totalQuestions: 110,
+    duration: '60 - 75 phút',
+    status: 'open',
+    dueDate: 'Không giới hạn thời gian',
+    exercisesCount: 17,
+    passagesCount: 17,
+    audioTracksCount: 11,
+    tag: 'Pre-Intermediate 4.0 - 5.0',
+    isFeatured: true
+  },
+  {
     id: 'intermediate-reading-6',
     levelId: 'ielts-foundation',
     levelLabel: 'IELTS Intermediate',

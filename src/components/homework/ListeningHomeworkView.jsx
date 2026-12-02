@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { Fragment, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   ArrowLeft, 
@@ -23,6 +23,7 @@ import {
   Check
 } from 'lucide-react';
 import AudioPlayer from '../AudioPlayer';
+import FormattedText from './FormattedText';
 import { playCorrectSound, playWrongSound, triggerCelebration } from '../../utils/speechUtils';
 import StudentRequiredModal from '../StudentRequiredModal';
 import StudentBadge from '../StudentBadge';
@@ -112,19 +113,27 @@ export default function ListeningHomeworkView({
   parentPath = mode === 'practice' ? '/practice' : '/homework',
   parentLabel = mode === 'practice' ? 'Phòng Luyện tập' : 'Homework',
   storagePrefix = mode === 'practice' ? 'dream_practice_' : 'dream_hw_',
-  historyKey = mode === 'practice' ? 'dream_practice_history' : 'dream_homework_history'
+  historyKey = mode === 'practice' ? 'dream_practice_history' : 'dream_homework_history',
+  liveConfig = null
 }) {
+  const isLive = Boolean(liveConfig);
   const homeworkId = homework?.id || 'intermediate-listening-6';
   const rawPassages = homework?.passages;
   const passages = useMemo(() => rawPassages || [], [rawPassages]);
   const contentVersion = useMemo(() => computeExerciseContentVersion(homework), [homework]);
 
   const [initialStorage] = useState(() =>
-    validateAndLoadExerciseStorage({
-      exercise: homework,
-      storagePrefix,
-      historyKey,
-    })
+    isLive
+      ? {
+          contentVersion: computeExerciseContentVersion(homework),
+          answers: liveConfig?.initialAnswers || {},
+          isSubmitted: Boolean(liveConfig?.forceRevealed),
+        }
+      : validateAndLoadExerciseStorage({
+          exercise: homework,
+          storagePrefix,
+          historyKey,
+        })
   );
 
   const [activeTabId, setActiveTabId] = useState(passages[0]?.id || 'p1');
@@ -135,7 +144,7 @@ export default function ListeningHomeworkView({
   const [isSubmitted, setIsSubmitted] = useState(() => initialStorage.isSubmitted);
 
   useEffect(() => {
-    if (isSubmitted || !hasDirtyDraftRef.current) return;
+    if (isLive || isSubmitted || !hasDirtyDraftRef.current) return;
     const timer = setTimeout(() => {
       saveExerciseDraft({
         storagePrefix,
@@ -145,7 +154,7 @@ export default function ListeningHomeworkView({
       });
     }, 800);
     return () => clearTimeout(timer);
-  }, [answers, isSubmitted, storagePrefix, homeworkId, contentVersion]);
+  }, [answers, isLive, isSubmitted, storagePrefix, homeworkId, contentVersion]);
 
   const [showResultsModal, setShowResultsModal] = useState(false);
   const [saveToast, setSaveToast] = useState(false);
@@ -153,16 +162,17 @@ export default function ListeningHomeworkView({
 
   // Student tracking state (Required for Homework)
   const [student, setStudent] = useState(() => getStoredStudent());
-  const [showStudentModal, setShowStudentModal] = useState(true);
+  const [showStudentModal, setShowStudentModal] = useState(() => !isLive);
   const [submissionStatus, setSubmissionStatus] = useState(null); // 'submitting' | 'success' | 'error'
   const startTimeRef = useRef(Date.now());
 
-  // Auto show student info modal on mount
+  // Auto show student info modal on mount (disabled in Live Room)
   useEffect(() => {
+    if (isLive) return;
     const currentStudent = getStoredStudent();
     setStudent(currentStudent);
     setShowStudentModal(true);
-  }, []);
+  }, [isLive]);
 
   // Flatten all questions
   const allQuestions = useMemo(() => {
@@ -177,19 +187,26 @@ export default function ListeningHomeworkView({
 
   const totalQuestions = allQuestions.length || homework?.totalQuestions || 25;
 
+  const notifyAnswerChange = useCallback((qId, val) => {
+    if (!liveConfig?.onAnswerChange) return;
+    const qObj = allQuestions.find((item) => item.id === qId);
+    liveConfig.onAnswerChange(qObj?.number ?? qId, qId, val);
+  }, [liveConfig, allQuestions]);
+
   // Handle text input change
   const handleInputChange = (fieldId, val) => {
-    if (isSubmitted || evaluatedPassages[activeTabId]) return;
+    if (isSubmitted || (!isLive && evaluatedPassages[activeTabId])) return;
     hasDirtyDraftRef.current = true;
     setAnswers(prev => ({
       ...prev,
       [fieldId]: val
     }));
+    notifyAnswerChange(fieldId, val);
   };
 
   // Handle multiple-choice selection
   const handleSelectChoice = (q, letter) => {
-    if (isSubmitted || evaluatedPassages[q.passageId || activeTabId]) return;
+    if (isSubmitted || (!isLive && evaluatedPassages[q.passageId || activeTabId])) return;
     hasDirtyDraftRef.current = true;
     const maxChoices = getMaxChoices(q);
     const userVal = answers[q.id] || '';
@@ -198,10 +215,12 @@ export default function ListeningHomeworkView({
     const isAlreadySelected = selectedLetters.includes(normLetter);
 
     if (maxChoices <= 1) {
+      const nextVal = isAlreadySelected ? '' : letter;
       setAnswers(prev => ({
         ...prev,
-        [q.id]: isAlreadySelected ? '' : letter
+        [q.id]: nextVal
       }));
+      notifyAnswerChange(q.id, nextVal);
     } else {
       let nextSelected;
       if (isAlreadySelected) {
@@ -214,10 +233,12 @@ export default function ListeningHomeworkView({
         }
       }
       nextSelected.sort((a, b) => a.localeCompare(b));
+      const nextJoined = nextSelected.join(', ');
       setAnswers(prev => ({
         ...prev,
-        [q.id]: nextSelected.join(', ')
+        [q.id]: nextJoined
       }));
+      notifyAnswerChange(q.id, nextJoined);
     }
   };
 
@@ -253,7 +274,21 @@ export default function ListeningHomeworkView({
   };
 
   // Submit test
-  const handleSubmit = () => {
+  const handleSubmit = useCallback((skipConfirm = false) => {
+    if (isSubmitted) return;
+    const durationSeconds = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
+
+    if (isLive && liveConfig?.onLiveSubmit) {
+      const unanswered = totalQuestions - answeredCount;
+      if (!skipConfirm && unanswered > 0) {
+        const confirmSubmit = window.confirm(`Bạn còn ${unanswered} câu chưa làm. Bạn có chắc chắn muốn nộp bài không?`);
+        if (!confirmSubmit) return;
+      }
+      setIsSubmitted(true);
+      liveConfig.onLiveSubmit(answers, durationSeconds);
+      return;
+    }
+
     // Check mandatory student info
     if (!student.name || !student.className) {
       setShowStudentModal(true);
@@ -261,7 +296,7 @@ export default function ListeningHomeworkView({
     }
 
     const unanswered = totalQuestions - answeredCount;
-    if (unanswered > 0) {
+    if (!skipConfirm && unanswered > 0) {
       const confirmSubmit = window.confirm(`Bạn còn ${unanswered} câu chưa làm. Bạn có chắc chắn muốn nộp bài không?`);
       if (!confirmSubmit) return;
     }
@@ -289,7 +324,6 @@ export default function ListeningHomeworkView({
 
     // Automatically send tracking data to Google Apps Script & Teacher Email
     try {
-      const durationSeconds = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
       const percentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
       const wrongItems = allQuestions
         .filter(q => !isQuestionCorrect(q))
@@ -306,12 +340,14 @@ export default function ListeningHomeworkView({
       submitHomeworkOrPracticeResult({
         studentName: student.name,
         className: student.className,
+        moduleId: homeworkId,
         testTitle: homework.title || (mode === 'practice' ? 'Bài luyện tập Listening' : 'Bài tập Listening về nhà'),
         score: score,
         total: totalQuestions,
         percentage: percentage,
         duration: durationSeconds,
         wrongAnswers: wrongItems,
+        answersPayload: answers,
         type: mode === 'practice' ? 'Practice' : 'Homework'
       }).then(() => {
         setSubmissionStatus('success');
@@ -329,7 +365,16 @@ export default function ListeningHomeworkView({
     } else {
       playWrongSound();
     }
-  };
+  }, [isSubmitted, isLive, liveConfig, totalQuestions, answeredCount, answers, student, historyKey, storagePrefix, homeworkId, score, allQuestions, isQuestionCorrect, homework.title, mode, contentVersion]);
+
+  const lastForceTickRef = useRef(liveConfig?.forceSubmitTick || 0);
+  useEffect(() => {
+    const tick = liveConfig?.forceSubmitTick || 0;
+    if (isLive && tick > lastForceTickRef.current && !isSubmitted) {
+      lastForceTickRef.current = tick;
+      queueMicrotask(() => handleSubmit(true));
+    }
+  }, [isLive, liveConfig?.forceSubmitTick, isSubmitted, handleSubmit]);
 
   // Retake
   const handleRetake = () => {
@@ -402,6 +447,27 @@ export default function ListeningHomeworkView({
   const prevPassage = currentPassageIndex > 0 ? passages[currentPassageIndex - 1] : null;
   const nextPassage = currentPassageIndex < passages.length - 1 ? passages[currentPassageIndex + 1] : null;
 
+  const passageGroups = useMemo(() => {
+    if (!passages.some(p => p.group)) return [];
+    const groups = [];
+    const byName = new Map();
+    passages.forEach(p => {
+      const gName = p.group || 'Chung';
+      if (!byName.has(gName)) {
+        const entry = { name: gName, passages: [] };
+        byName.set(gName, entry);
+        groups.push(entry);
+      }
+      byName.get(gName).passages.push(p);
+    });
+    return groups;
+  }, [passages]);
+
+  const bottomPassages =
+    passageGroups.length > 0 && activePassage?.group
+      ? passages.filter(p => p.group === activePassage.group)
+      : passages;
+
   const scrollToQuestion = (questionId, passageId) => {
     if (passageId && passageId !== activeTabId) {
       setActiveTabId(passageId);
@@ -417,7 +483,7 @@ export default function ListeningHomeworkView({
   };
 
   return (
-    <div className="pt-20 pb-36 bg-[#f8fafc] min-h-screen text-left text-gray-900 font-sans">
+    <div className={`${liveConfig?.hideChrome ? 'pt-3 pb-28' : 'pt-20 pb-36'} bg-[#f8fafc] min-h-screen text-left text-gray-900 font-sans`}>
       
       {/* Toast notification */}
       {saveToast && (
@@ -428,6 +494,7 @@ export default function ListeningHomeworkView({
       )}
 
       {/* Top Header Bar */}
+      {!liveConfig?.hideChrome && (
       <div className="bg-white border-b border-gray-200 sticky top-16 z-30 shadow-xs">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -518,6 +585,7 @@ export default function ListeningHomeworkView({
           </div>
         </div>
       </div>
+      )}
 
       {/* Main Container */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
@@ -535,7 +603,7 @@ export default function ListeningHomeworkView({
                   {homework.level || 'IELTS Intermediate'}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-md bg-purple-500/30 text-purple-200 text-xs font-semibold border border-purple-400/20">
-                  {passages.length} Audio Track{passages.length > 1 ? 's' : ''} • {totalQuestions} Questions
+                  {homework?.audioTracksCount ?? passages.filter(p => p.audioSrc || p.hasAudio).length} Audio Track{(homework?.audioTracksCount ?? passages.length) > 1 ? 's' : ''} • {totalQuestions} Questions
                 </span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white mb-1.5">
@@ -560,45 +628,166 @@ export default function ListeningHomeworkView({
           </div>
         </div>
 
+        {/* Unit & Exercise Navigator (when organized into Units / >4 parts) */}
+        {(passageGroups.length > 0 || passages.length > 4) && (
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-4 mb-6 space-y-3">
+            {passageGroups.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-gray-100">
+                {passageGroups.map(group => {
+                  const isActiveGroup = activePassage?.group === group.name;
+                  const gQuestions = group.passages.flatMap(p => p.questions || []);
+                  const gAnswered = gQuestions.filter(q => answers[q.id] && answers[q.id].toString().trim() !== '').length;
+                  return (
+                    <button
+                      key={group.name}
+                      type="button"
+                      onClick={() => {
+                        if (!isActiveGroup && group.passages[0]) {
+                          setActiveTabId(group.passages[0].id);
+                        }
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 border ${
+                        isActiveGroup
+                          ? 'bg-blue-900 text-white border-blue-900 shadow-xs'
+                          : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                      }`}
+                    >
+                      <span>{group.name}</span>
+                      <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+                        isActiveGroup ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-600'
+                      }`}>
+                        {group.passages.length} bài • {gAnswered}/{gQuestions.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {(passageGroups.length > 0 && activePassage?.group
+                ? passages.filter(p => p.group === activePassage.group)
+                : passages
+              ).map((p) => {
+                const isActive = activeTabId === p.id;
+                const pQs = p.questions || [];
+                const pAns = pQs.filter(q => answers[q.id] && answers[q.id].toString().trim() !== '').length;
+                const pGraded = isSubmitted || !!evaluatedPassages[p.id];
+                const pCorr = pGraded ? pQs.filter(q => isQuestionCorrect(q)).length : 0;
+                const hasAudio = Boolean(p.audioSrc || p.hasAudio);
+
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setActiveTabId(p.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${
+                      isActive
+                        ? 'bg-blue-50 text-blue-800 border-blue-500 ring-2 ring-blue-500/15'
+                        : pGraded
+                          ? 'bg-emerald-50/70 text-emerald-800 border-emerald-200 hover:bg-emerald-50'
+                          : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                    }`}
+                  >
+                    {hasAudio ? (
+                      <Headphones size={12} className={isActive ? 'text-blue-600' : 'text-gray-500'} />
+                    ) : (
+                      <BookOpen size={12} className={isActive ? 'text-blue-600' : 'text-gray-500'} />
+                    )}
+                    <span>{p.tabLabel || p.shortTitle || p.title}</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-extrabold ${
+                      pGraded
+                        ? (pCorr === pQs.length ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-200 text-amber-900')
+                        : (pAns === pQs.length && pQs.length > 0 ? 'bg-blue-200 text-blue-900' : 'bg-gray-200/80 text-gray-600')
+                    }`}>
+                      {pGraded ? `${pCorr}/${pQs.length}` : `${pAns}/${pQs.length}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Active Part Content */}
         {activePassage && (
           <div className="space-y-6">
             
-            {/* Audio Player Card for Active Part */}
-            <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-xs">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Volume2 size={20} className="text-blue-600" />
-                  <h3 className="font-bold text-gray-900 text-base sm:text-lg">
-                    {activePassage.trackLabel || 'Audio Track'} • {activePassage.title}
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setExpandedTranscripts(prev => ({ ...prev, [activePassage.id]: !prev[activePassage.id] }))}
-                  className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
-                >
-                  <FileText size={14} />
-                  <span>{expandedTranscripts[activePassage.id] ? 'Ẩn Tapescript' : 'Xem Tapescript'}</span>
-                  {expandedTranscripts[activePassage.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-              </div>
-
-              <AudioPlayer 
-                src={activePassage.audioSrc} 
-                title={`${activePassage.trackLabel || 'Track'}: ${activePassage.title}`} 
-              />
-
-              {/* Collapsible Tapescript */}
-              {expandedTranscripts[activePassage.id] && (
-                <div className="mt-4 p-4 rounded-xl bg-slate-900 text-slate-100 text-sm leading-relaxed font-mono whitespace-pre-wrap border border-slate-700 max-h-96 overflow-y-auto animate-in fade-in duration-200">
-                  <div className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2 pb-1 border-b border-slate-800 flex items-center justify-between">
-                    <span>AUDIO TAPESCRIPT • {activePassage.trackLabel}</span>
-                    <span className="text-slate-500">Dream Education</span>
+            {/* Audio Player / Section Header Card for Active Part */}
+            {activePassage.audioSrc ? (
+              <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-xs">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Volume2 size={20} className="text-blue-600" />
+                    <h3 className="font-bold text-gray-900 text-base sm:text-lg">
+                      {activePassage.trackLabel || 'Audio Track'} • {activePassage.title}
+                    </h3>
                   </div>
-                  {activePassage.transcript}
+                  {(!isLive || liveConfig?.showAnswerOverride) && activePassage.transcript && (
+                    <button
+                      onClick={() => setExpandedTranscripts(prev => ({ ...prev, [activePassage.id]: !prev[activePassage.id] }))}
+                      className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                    >
+                      <FileText size={14} />
+                      <span>{expandedTranscripts[activePassage.id] ? 'Ẩn Tapescript' : 'Xem Tapescript'}</span>
+                      {expandedTranscripts[activePassage.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    </button>
+                  )}
                 </div>
-              )}
-            </div>
+
+                <AudioPlayer 
+                  src={activePassage.audioSrc} 
+                  title={`${activePassage.trackLabel || 'Track'}: ${activePassage.title}`}
+                  syncCommand={liveConfig?.audioSyncCommand}
+                />
+
+                {/* Collapsible Tapescript */}
+                {expandedTranscripts[activePassage.id] && (
+                  <div className="mt-4 p-4 rounded-xl bg-slate-900 text-slate-100 text-sm leading-relaxed font-mono whitespace-pre-wrap border border-slate-700 max-h-96 overflow-y-auto animate-in fade-in duration-200">
+                    <div className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2 pb-1 border-b border-slate-800 flex items-center justify-between">
+                      <span>AUDIO TAPESCRIPT • {activePassage.trackLabel}</span>
+                      <span className="text-slate-500">Dream Education</span>
+                    </div>
+                    {activePassage.transcript}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-xs">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2.5">
+                    {activePassage.hasAudio ? (
+                      <Volume2 size={20} className="text-blue-600 shrink-0" />
+                    ) : (
+                      <BookOpen size={20} className="text-indigo-600 shrink-0" />
+                    )}
+                    <h3 className="font-bold text-gray-900 text-base sm:text-lg">
+                      {activePassage.trackLabel ? `${activePassage.trackLabel} • ` : ''}{activePassage.title}
+                    </h3>
+                  </div>
+                  {(!isLive || liveConfig?.showAnswerOverride) && activePassage.transcript && (
+                    <button
+                      onClick={() => setExpandedTranscripts(prev => ({ ...prev, [activePassage.id]: !prev[activePassage.id] }))}
+                      className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                    >
+                      <FileText size={14} />
+                      <span>{expandedTranscripts[activePassage.id] ? 'Ẩn Tapescript' : 'Xem Tapescript'}</span>
+                      {expandedTranscripts[activePassage.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    </button>
+                  )}
+                </div>
+
+                {expandedTranscripts[activePassage.id] && activePassage.transcript && (
+                  <div className="mt-4 p-4 rounded-xl bg-slate-900 text-slate-100 text-sm leading-relaxed font-mono whitespace-pre-wrap border border-slate-700 max-h-96 overflow-y-auto animate-in fade-in duration-200">
+                    <div className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2 pb-1 border-b border-slate-800 flex items-center justify-between">
+                      <span>AUDIO TAPESCRIPT • {activePassage.trackLabel || activePassage.shortTitle}</span>
+                      <span className="text-slate-500">Dream Education</span>
+                    </div>
+                    {activePassage.transcript}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* PART RENDERER: Signposting Table or General Listening Questions */}
             {activePassage.tableRows && activePassage.tableRows.length > 0 ? (
@@ -875,6 +1064,65 @@ export default function ListeningHomeworkView({
                   </div>
                 )}
 
+                {/* Tip / Information Box */}
+                {activePassage.tip && (
+                  <div className="bg-amber-50 border-l-4 border-amber-500 rounded-r-xl p-4 text-amber-950 text-sm shadow-2xs">
+                    <div className="flex items-start gap-3">
+                      <Lightbulb size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                      <div className="leading-relaxed whitespace-pre-line">{activePassage.tip}</div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Example Box */}
+                {activePassage.example && (
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-800 text-sm shadow-2xs">
+                    <span className="font-bold text-slate-900 mr-2">Ví dụ mẫu (Example):</span>
+                    <span className="italic">{activePassage.example}</span>
+                  </div>
+                )}
+
+                {/* Word Box (for Vocabulary matching / fill-in-the-blank) */}
+                {activePassage.wordBox && activePassage.wordBox.length > 0 && (() => {
+                  const usedWords = new Set(
+                    (activePassage.questions || [])
+                      .map(q => (answers[q.id] || '').toString().trim().toLowerCase())
+                      .filter(Boolean)
+                  );
+                  return (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-cyan-50/70 border border-cyan-200/80 shadow-xs">
+                      <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                        <div className="flex items-center gap-2 text-xs font-black text-cyan-900 uppercase tracking-wide">
+                          <HelpCircle size={15} className="text-cyan-600" />
+                          <span>Hộp từ vựng lựa chọn (Word Box)</span>
+                        </div>
+                        {activePassage.wordBoxNote && (
+                          <span className="text-[11px] font-semibold text-cyan-800 bg-white/80 px-2.5 py-0.5 rounded-full border border-cyan-200">
+                            {activePassage.wordBoxNote}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {activePassage.wordBox.map((word, wIdx) => {
+                          const isUsed = usedWords.has(word.toLowerCase());
+                          return (
+                            <span
+                              key={wIdx}
+                              className={`px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm border shadow-2xs select-all transition-all ${
+                                isUsed
+                                  ? 'bg-cyan-100/70 text-cyan-700 border-cyan-300 line-through opacity-70'
+                                  : 'bg-white text-cyan-950 border-cyan-200/90 hover:bg-cyan-100/50'
+                              }`}
+                            >
+                              {word}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Questions List */}
                 <div className="space-y-4">
                   {activePassage.questions?.map((q) => {
@@ -882,10 +1130,46 @@ export default function ListeningHomeworkView({
                     const userVal = answers[q.id] || '';
                     const isPassageGraded = isSubmitted || !!evaluatedPassages[activePassage.id];
                     const correct = isPassageGraded && isQuestionCorrect(q);
+                    const gridClass =
+                      q.optionsLayout === 'grid-4'
+                        ? 'grid grid-cols-2 sm:grid-cols-4 gap-2.5'
+                        : q.optionsLayout === 'grid-2'
+                          ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5'
+                          : 'grid grid-cols-1 gap-2.5';
 
                     return (
+                      <Fragment key={q.id}>
+                        {(q.groupHeader || q.groupAudioSrc || q.groupContext) && (
+                          <div className="bg-gradient-to-br from-slate-50 to-blue-50/40 rounded-2xl p-4 sm:p-5 border border-blue-200/80 shadow-xs space-y-3 mt-2">
+                            {q.groupHeader && (
+                              <div className="flex items-center justify-between gap-2">
+                                <h4 className="font-extrabold text-blue-950 text-sm sm:text-base flex items-center gap-2">
+                                  {q.groupAudioSrc && <Volume2 size={17} className="text-blue-600 shrink-0" />}
+                                  <span>{q.groupHeader}</span>
+                                </h4>
+                                {q.groupAudioLabel && (
+                                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                                    {q.groupAudioLabel}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {q.groupAudioSrc && (
+                              <AudioPlayer
+                                src={q.groupAudioSrc}
+                                title={q.groupAudioLabel ? `${q.groupAudioLabel}: ${q.groupHeader || ''}` : (q.groupHeader || 'Audio Track')}
+                                syncCommand={liveConfig?.audioSyncCommand}
+                              />
+                            )}
+                            {q.groupContext && (
+                              <div className="p-3.5 rounded-xl bg-white border border-gray-200 text-xs sm:text-sm text-gray-800 leading-relaxed font-medium whitespace-pre-line">
+                                {q.groupContext}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                       <div 
-                        key={q.id}
                         id={`q-${q.id}`}
                         className={`bg-white rounded-2xl p-5 sm:p-6 border transition-all scroll-mt-28 ${
                           isPassageGraded 
@@ -902,7 +1186,7 @@ export default function ListeningHomeworkView({
                               {q.number}
                             </span>
                             <h4 className="font-bold text-gray-900 text-base leading-snug">
-                              {q.question}
+                              <FormattedText text={q.question} />
                             </h4>
                           </div>
 
@@ -960,7 +1244,7 @@ export default function ListeningHomeworkView({
                                 </div>
                               )}
 
-                              <div className="grid grid-cols-1 gap-2.5">
+                              <div className={gridClass}>
                                 {q.options?.map((opt) => {
                                   const isSelected = selectedLetters.includes(opt.letter.toUpperCase());
                                   const isOptCorrect = isPassageGraded && (
@@ -1005,7 +1289,7 @@ export default function ListeningHomeworkView({
                                           opt.letter
                                         )}
                                       </span>
-                                      <span className="text-sm leading-relaxed">{opt.text}</span>
+                                      <span className="text-sm leading-relaxed"><FormattedText text={opt.text} /></span>
                                     </button>
                                   );
                                 })}
@@ -1046,15 +1330,22 @@ export default function ListeningHomeworkView({
                         {/* Evidence & Explanation box when submitted or graded */}
                         {isPassageGraded && (
                           <div className="mt-4 p-4 rounded-xl bg-gray-50 border border-gray-200 text-xs sm:text-sm space-y-2">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-bold text-gray-700">Đáp án chuẩn:</span>
                               <span className="font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
-                                {isChoice ? `${q.primaryAnswer}. ${q.options?.find(o => o.letter === q.primaryAnswer)?.text || ''}` : q.primaryAnswer}
+                                {isChoice
+                                  ? (getMaxChoices(q) > 1
+                                      ? q.primaryAnswer
+                                      : `${q.primaryAnswer}. ${q.options?.find(o => o.letter === q.primaryAnswer)?.text || ''}`)
+                                  : q.primaryAnswer}
                               </span>
                             </div>
                             {q.evidence && (
                               <div className="text-gray-700">
-                                <strong className="text-gray-900">Trích dẫn Audio:</strong> "{q.evidence}"
+                                <strong className="text-gray-900">
+                                  {activePassage.audioSrc || activePassage.hasAudio ? 'Trích dẫn Audio:' : 'Dẫn chứng / Căn cứ:'}
+                                </strong>{' '}
+                                "{q.evidence}"
                               </div>
                             )}
                             {q.explanation && (
@@ -1065,12 +1356,13 @@ export default function ListeningHomeworkView({
                           </div>
                         )}
                       </div>
+                      </Fragment>
                     );
                   })}
                 </div>
 
                 {/* MODULAR INSTANT GRADING BAR FOR ACTIVE PASSAGE */}
-                {activePassage.questions && activePassage.questions.length > 0 && (() => {
+                {!isLive && activePassage.questions && activePassage.questions.length > 0 && (() => {
                   const passQuestions = activePassage.questions;
                   const passAnsweredCount = passQuestions.filter(q => answers[q.id] && answers[q.id].toString().trim() !== '').length;
                   const passCorrectCount = passQuestions.filter(q => isQuestionCorrect(q)).length;
@@ -1177,13 +1469,13 @@ export default function ListeningHomeworkView({
                     !isSubmitted ? (
                       <button
                         type="button"
-                        onClick={handleSubmit}
+                        onClick={() => handleSubmit(false)}
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
                       >
                         <CheckCircle2 size={16} />
-                        <span>Hoàn thành & Nộp bài chấm điểm</span>
+                        <span>{isLive ? 'Nộp bài trực tiếp' : 'Hoàn thành & Nộp bài chấm điểm'}</span>
                       </button>
-                    ) : (
+                    ) : !isLive ? (
                       <button
                         type="button"
                         onClick={() => setShowResultsModal(true)}
@@ -1192,7 +1484,7 @@ export default function ListeningHomeworkView({
                         <Trophy size={16} />
                         <span>Xem bảng điểm tổng kết</span>
                       </button>
-                    )
+                    ) : null
                   )}
                 </div>
 
@@ -1204,18 +1496,19 @@ export default function ListeningHomeworkView({
       </div>
 
       {/* Persistent CBT Bottom Action & Navigation Bar (Giống bên đề thi TestRoom) */}
+      {!liveConfig?.hideFooter && (
       <div className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-gray-200 py-2.5 px-3 sm:px-6 z-40 shadow-2xl select-none">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
           
-          {/* Left: CBT Part 1 / Part 2 Navigation Tabs */}
+          {/* Left: CBT Part Navigation Tabs */}
           <div className="flex items-center gap-2.5 overflow-x-auto w-full md:w-auto py-0.5 no-scrollbar">
-            {passages.map((p, idx) => {
+            {bottomPassages.map((p, idx) => {
               const isActive = activeTabId === p.id;
               const pQuestions = p.questions || [];
               const pAnswered = pQuestions.filter(q => answers[q.id] && answers[q.id].toString().trim() !== '').length;
               const pIsGraded = isSubmitted || !!evaluatedPassages[p.id];
               const pCorrect = pIsGraded ? pQuestions.filter(q => isQuestionCorrect(q)).length : 0;
-              const partLabel = `PART ${idx + 1}`;
+              const partLabel = p.tabLabel || (passages.length > 4 ? `EX ${p.exNumber || idx + 1}` : `PART ${idx + 1}`);
 
               return (
                 <button
@@ -1243,9 +1536,11 @@ export default function ListeningHomeworkView({
                     }`}>
                       {partLabel}
                     </span>
-                    <span className="text-xs text-gray-500 hidden sm:inline font-medium">
-                      {p.shortTitle ? p.shortTitle.split(':')[1] || p.shortTitle : p.title}
-                    </span>
+                    {passages.length <= 4 && (
+                      <span className="text-xs text-gray-500 hidden sm:inline font-medium">
+                        {p.shortTitle ? p.shortTitle.split(':')[1] || p.shortTitle : p.title}
+                      </span>
+                    )}
                     <span className={`text-[11px] font-bold px-1.5 py-0.2 rounded-md ${
                       pIsGraded
                         ? (pCorrect === pQuestions.length ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700')
@@ -1312,6 +1607,7 @@ export default function ListeningHomeworkView({
           <div className="flex items-center gap-2 shrink-0 w-full md:w-auto justify-end">
             {!isSubmitted ? (
               <>
+                {!isLive && (
                 <button
                   type="button"
                   onClick={handleSaveDraft}
@@ -1320,16 +1616,17 @@ export default function ListeningHomeworkView({
                   <Save size={15} />
                   <span>Lưu nháp</span>
                 </button>
+                )}
                 <button
                   type="button"
-                  onClick={handleSubmit}
+                  onClick={() => handleSubmit(false)}
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
                 >
                   <Send size={15} />
-                  <span>Nộp bài chấm điểm</span>
+                  <span>{isLive ? 'Nộp bài' : 'Nộp bài chấm điểm'}</span>
                 </button>
               </>
-            ) : (
+            ) : !isLive ? (
               <>
                 <button
                   type="button"
@@ -1348,11 +1645,12 @@ export default function ListeningHomeworkView({
                   <span>Làm lại bài</span>
                 </button>
               </>
-            )}
+            ) : null}
           </div>
 
         </div>
       </div>
+      )}
 
       {/* Results Modal */}
       {showResultsModal && (
@@ -1405,7 +1703,7 @@ export default function ListeningHomeworkView({
             </div>
 
             {/* Part Breakdown */}
-            <div className="grid grid-cols-2 gap-3 mb-6 text-left">
+            <div className="grid grid-cols-2 gap-3 mb-6 text-left max-h-56 overflow-y-auto pr-1">
               {passages.map((p, idx) => {
                 const pQs = p.questions || [];
                 const pCorrect = pQs.filter(q => isQuestionCorrect(q)).length;
@@ -1442,6 +1740,7 @@ export default function ListeningHomeworkView({
       )}
 
       {/* Student Required Modal for Listening Homework */}
+      {!isLive && (
       <StudentRequiredModal
         isOpen={showStudentModal}
         allowClose={false}
@@ -1458,6 +1757,7 @@ export default function ListeningHomeworkView({
         title={mode === 'practice' ? "Thông tin người luyện tập (Practice)" : "Thông tin học sinh (Homework)"}
         subtitle="Vui lòng xác nhận Họ tên và Mã lớp trước khi làm bài để kết quả được lưu và gửi đến giáo viên."
       />
+      )}
 
     </div>
   );

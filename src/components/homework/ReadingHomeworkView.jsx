@@ -61,14 +61,14 @@ export function getMaxChoices(q) {
     q?.placeholder
   ].filter(Boolean).join(' ').toLowerCase();
 
-  if (/choose\s+(three|3)|\bthree\s+letters|\b3\s+answers|\bthree\s+answers|which\s+(three|3)/i.test(textToScan)) return 3;
-  if (/choose\s+(two|2)|\btwo\s+letters|\b2\s+answers|\btwo\s+answers|which\s+(two|2)/i.test(textToScan)) return 2;
-  if (/choose\s+(four|4)|\bfour\s+letters|\b4\s+answers/i.test(textToScan)) return 4;
-  if (/choose\s+(five|5)|\bfive\s+letters|\b5\s+answers/i.test(textToScan)) return 5;
+  if (/choose\s+(?:the\s+)?(three|3)|\bthree\s+letters|\b3\s+answers|\bthree\s+answers|which\s+(three|3)/i.test(textToScan)) return 3;
+  if (/choose\s+(?:the\s+)?(two|2)|\btwo\s+letters|\b2\s+answers|\btwo\s+answers|which\s+(two|2)/i.test(textToScan)) return 2;
+  if (/choose\s+(?:the\s+)?(four|4)|\bfour\s+letters|\b4\s+answers/i.test(textToScan)) return 4;
+  if (/choose\s+(?:the\s+)?(five|5)|\bfive\s+letters|\b5\s+answers/i.test(textToScan)) return 5;
 
   if (q?.primaryAnswer && typeof q.primaryAnswer === 'string') {
     const parts = q.primaryAnswer.split(/[,&/]/).map(s => s.trim()).filter(Boolean);
-    const letterParts = parts.filter(p => /^[A-G]$/i.test(p));
+    const letterParts = parts.filter(p => /^[A-Z]$/i.test(p));
     if (letterParts.length > 1) {
       return letterParts.length;
     }
