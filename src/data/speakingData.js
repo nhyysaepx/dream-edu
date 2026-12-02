@@ -213,6 +213,149 @@ export const SPEAKING_TOPICS = [
     ]
   },
   {
+    id: 'pre-ielts-extra-session-2',
+    title: 'Extra Session 2: Speaking Part 1 (Family, Hometown & Work/Studies)',
+    session: 'Pre-IELTS - Extra Session 2',
+    levelId: 'pre-ielts',
+    category: 'ielts',
+    duration: '15 - 20 phút',
+    part: 'Part 1',
+    instantEvaluationPerQuestion: true,
+    description:
+      'Bài luyện tập IELTS Speaking Part 1 trình độ Pre-IELTS gồm 10 câu hỏi qua 3 chủ đề quen thuộc: Topic 1 (Family & Relationships: 4 câu), Topic 2 (Hometown & Places: 3 câu) và Topic 3 (Work, Studies & Feelings: 3 câu). Hệ thống chấm phát âm IPA qua Azure Speech và nhận xét 4 tiêu chí IELTS ngay sau mỗi câu trả lời.',
+    targetBand: 'Band 4.0 - 5.5',
+    topics: [
+      { id: 'topic-1', title: 'Topic 1: Family & Relationships', questionRange: '1–4' },
+      { id: 'topic-2', title: 'Topic 2: Hometown & Places', questionRange: '5–7' },
+      { id: 'topic-3', title: 'Topic 3: Work, Studies & Feelings', questionRange: '8–10' }
+    ],
+    questions: [
+      // Topic 1: Family & Relationships (Questions 1 - 4)
+      {
+        id: 'pre-ex2-q1',
+        number: 1,
+        part: 'Part 1',
+        topicId: 'topic-1',
+        topicTitle: 'Topic 1: Family & Relationships',
+        prompt: 'Do you have a small or a large family?',
+        hintVi:
+          'Trả lời trực tiếp gia đình nhỏ (nuclear family) hay đại gia đình (extended family), nêu rõ số lượng thành viên và cảm nhận chung về không khí gia đình.',
+        recommendedDuration: 25,
+        vocabKeywords: ['nuclear family', 'extended family', 'immediate family', 'close-knit', 'live under the same roof']
+      },
+      {
+        id: 'pre-ex2-q2',
+        number: 2,
+        part: 'Part 1',
+        topicId: 'topic-1',
+        topicTitle: 'Topic 1: Family & Relationships',
+        prompt: 'Who are you most similar to in your family? Why?',
+        hintVi:
+          'Chọn một thành viên cụ thể (mẹ, bố, anh/chị) và chỉ ra 1–2 điểm giống nhau về ngoại hình (appearance) hoặc tính cách/sở thích (personality, habits) kèm ví dụ ngắn.',
+        recommendedDuration: 30,
+        vocabKeywords: ['take after', 'have a lot in common', 'personality traits', 'easy-going', 'sense of humor']
+      },
+      {
+        id: 'pre-ex2-q3',
+        number: 3,
+        part: 'Part 1',
+        topicId: 'topic-1',
+        topicTitle: 'Topic 1: Family & Relationships',
+        prompt: 'What do you and your family often do together at the weekend?',
+        hintVi:
+          'Kể 1–2 hoạt động cuối tuần quen thuộc (nấu ăn tại nhà, ăn tối cùng nhau, xem phim, đi dạo công viên) và lý do hoạt động đó giúp gắn kết gia đình.',
+        recommendedDuration: 30,
+        vocabKeywords: ['quality time', 'home-cooked meal', 'catch up with each other', 'family bond', 'unwind together']
+      },
+      {
+        id: 'pre-ex2-q4',
+        number: 4,
+        part: 'Part 1',
+        topicId: 'topic-1',
+        topicTitle: 'Topic 1: Family & Relationships',
+        prompt: 'Do you spend more free time with your friends or your family?',
+        hintVi:
+          'Nêu lựa chọn rõ ràng (bạn bè, gia đình hoặc cân bằng tùy lịch học/làm), giải thích lý do (cùng sở thích, tâm sự thoải mái) và kể ngắn gọn hoạt động hay làm cùng nhau.',
+        recommendedDuration: 30,
+        vocabKeywords: ['hang out with', 'share similar interests', 'confide in', 'busy schedule', 'feel at ease']
+      },
+      // Topic 2: Hometown & Places (Questions 5 - 7)
+      {
+        id: 'pre-ex2-q5',
+        number: 5,
+        part: 'Part 1',
+        topicId: 'topic-2',
+        topicTitle: 'Topic 2: Hometown & Places',
+        prompt: 'Where did you grow up? Can you describe your hometown?',
+        hintVi:
+          'Nêu tên và vị trí quê hương (coastal city, peaceful countryside, bustling city), sau đó mô tả 2–3 nét đặc trưng về cảnh quan, không khí hoặc con người.',
+        recommendedDuration: 35,
+        vocabKeywords: ['born and raised', 'coastal city', 'peaceful atmosphere', 'hospitable locals', 'scenic views']
+      },
+      {
+        id: 'pre-ex2-q6',
+        number: 6,
+        part: 'Part 1',
+        topicId: 'topic-2',
+        topicTitle: 'Topic 2: Hometown & Places',
+        prompt: 'What places of interest are there in your hometown?',
+        hintVi:
+          'Giới thiệu 1–2 địa danh nổi tiếng hoặc điểm tham quan tiêu biểu (bãi biển, di tích lịch sử, chợ đêm, công viên) và điều du khách thường trải nghiệm tại đó.',
+        recommendedDuration: 30,
+        vocabKeywords: ['tourist attraction', 'historical landmark', 'local delicacies', 'lively night market', 'must-visit spot']
+      },
+      {
+        id: 'pre-ex2-q7',
+        number: 7,
+        part: 'Part 1',
+        topicId: 'topic-2',
+        topicTitle: 'Topic 2: Hometown & Places',
+        prompt: 'Is your hometown a good place for young people to live? Why or why not?',
+        hintVi:
+          'Đưa ra quan điểm rõ ràng (Yes / Partly) dựa trên các yếu tố thiết thực cho người trẻ: cơ hội học tập và việc làm, chi phí sinh hoạt, giải trí và nhịp sống.',
+        recommendedDuration: 35,
+        vocabKeywords: ['job opportunities', 'affordable cost of living', 'vibrant lifestyle', 'modern amenities', 'hectic pace of life']
+      },
+      // Topic 3: Work, Studies & Feelings (Questions 8 - 10)
+      {
+        id: 'pre-ex2-q8',
+        number: 8,
+        part: 'Part 1',
+        topicId: 'topic-3',
+        topicTitle: 'Topic 3: Work, Studies & Feelings',
+        prompt: 'What do you do? Do you work or are you a student?',
+        hintVi:
+          'Nêu rõ bạn đang là học sinh/sinh viên (lớp mấy hoặc chuyên ngành gì) hay đang đi làm (nghề nghiệp, lĩnh vực) kèm một câu mô tả ngắn về công việc hàng ngày.',
+        recommendedDuration: 25,
+        vocabKeywords: ['high school student', 'undergraduate', 'major in', 'work full-time', 'daily routine']
+      },
+      {
+        id: 'pre-ex2-q9',
+        number: 9,
+        part: 'Part 1',
+        topicId: 'topic-3',
+        topicTitle: 'Topic 3: Work, Studies & Feelings',
+        prompt: 'Are you enjoying your current work or studies? Why?',
+        hintVi:
+          'Nêu mức độ yêu thích và 1–2 lý do cụ thể (kiến thức hữu ích, thầy cô/đồng nghiệp thân thiện, cơ hội phát triển bản thân hoặc đôi chút áp lực deadline).',
+        recommendedDuration: 30,
+        vocabKeywords: ['find it rewarding', 'supportive colleagues', 'practical knowledge', 'heavy workload', 'broaden my horizons']
+      },
+      {
+        id: 'pre-ex2-q10',
+        number: 10,
+        part: 'Part 1',
+        topicId: 'topic-3',
+        topicTitle: 'Topic 3: Work, Studies & Feelings',
+        prompt: 'What is an activity you find interesting or exciting?',
+        hintVi:
+          'Chọn một hoạt động bạn yêu thích (chơi thể thao, nghe nhạc, đọc sách, vẽ, du lịch), nêu tần suất tham gia và cảm xúc tích cực mà hoạt động đó mang lại.',
+        recommendedDuration: 35,
+        vocabKeywords: ['fascinating', 'let off steam', 'recharge my batteries', 'take up a hobby', 'sense of excitement']
+      }
+    ]
+  },
+  {
     id: 'speaking-practice-ielts-foundation',
     title: 'Speaking Practice: Education, Career Path & Ambitions',
     session: 'IELTS Intermediate - Buổi 01 (Bài mẫu ví dụ)',

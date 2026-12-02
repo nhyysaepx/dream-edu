@@ -1,28 +1,23 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { 
-  ArrowLeft, 
-  Sparkles, 
-  Volume2, 
-  Clock, 
-  HelpCircle, 
-  CheckCircle2, 
-  AlertCircle, 
-  RefreshCw, 
-  GraduationCap, 
-  ChevronRight, 
-  ChevronLeft, 
-  Send, 
-  Loader2, 
-  Mic, 
+import { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Sparkles,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
+  GraduationCap,
+  ChevronRight,
+  ChevronLeft,
+  Loader2,
+  Mic,
   Award,
   Edit3,
-  BookOpen,
   RotateCcw,
   Play,
   Pause,
-  Zap,
-  Info
+  Zap
 } from 'lucide-react';
 import { getSpeakingTopicById } from '../data/speakingData';
 import { getStoredStudent, saveStoredStudent } from '../utils/studentStorage';
@@ -37,12 +32,32 @@ import {
 
 export default function SpeakingPracticeRoom({ customTopicId }) {
   const { id } = useParams();
-  const navigate = useNavigate();
 
   const targetId = customTopicId || id;
   const topic = getSpeakingTopicById(targetId);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const currentQuestion = topic.questions[currentQuestionIndex] || topic.questions[0];
+
+  const resolveQuestionPart = (q) =>
+    q?.part || topic.part || (q?.bulletPoints || q?.cueCard ? 'Part 2' : 'Part 1');
+  const isPart2Question = (q) => {
+    const p = resolveQuestionPart(q);
+    return Boolean(q?.bulletPoints || q?.cueCard || p === 'Part 2' || p.includes('Part 2'));
+  };
+
+  // Group questions by topicTitle when multi-topic Part 1 sessions define topicTitle
+  const topicGroups = [];
+  const topicGroupMap = new Map();
+  topic.questions.forEach((q, idx) => {
+    if (!q?.topicTitle) return;
+    const key = q.topicId || q.topicTitle;
+    if (!topicGroupMap.has(key)) {
+      const grp = { id: key, title: q.topicTitle, indices: [] };
+      topicGroupMap.set(key, grp);
+      topicGroups.push(grp);
+    }
+    topicGroupMap.get(key).indices.push(idx);
+  });
 
   // Student info from localStorage
   const [studentInfo, setStudentInfo] = useState(() => getStoredStudent());
@@ -98,6 +113,22 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
     setIsPrepTimerRunning(false);
   }, [currentQuestionIndex]);
 
+  // Reset session state if switching between different speaking topics
+  useEffect(() => {
+    setCurrentQuestionIndex(0);
+    setRecordingsByQuestion({});
+    setAzureMetricsByQuestion({});
+    setEvaluationsByQuestion({});
+    setEvalErrorByQuestion({});
+    setEvaluatingQuestionIdx(null);
+    setPrepNotesByQuestion({});
+    setEvaluation(null);
+    setAzureMetrics(null);
+    setSubmittedResponses([]);
+    setAnalysisError('');
+    setAutoEvaluateInstant(Boolean(topic.instantEvaluationPerQuestion));
+  }, [targetId, topic.instantEvaluationPerQuestion]);
+
   const handleSaveStudent = (e) => {
     e.preventDefault();
     saveStoredStudent(studentInfo);
@@ -137,13 +168,14 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
       // 2. Prepare payload for Cloudflare Worker & Gemini
       const resolvedTranscript = (az?.transcript && az.transcript.trim()) || (rec.liveTranscript && rec.liveTranscript.trim()) || '';
       const q = topic.questions[idx];
+      const qPart = resolveQuestionPart(q);
       const evalPayload = {
         mode: 'practice',
         testTitle: `${topic.title} - Câu ${idx + 1}: ${q.prompt}`,
         targetLevel: topic.targetBand || 'Band 5.5 - 6.5',
         responses: [
           {
-            part: q.part || topic.part || 'Part 2',
+            part: qPart,
             question: q.prompt,
             bulletPoints: q.bulletPoints || q.cueCard?.bulletPoints || [],
             durationSeconds: rec.durationSeconds,
@@ -167,7 +199,7 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
           evaluation: qEval,
           azureMetrics: az || null,
           response: {
-            part: q.part || topic.part || 'Part 2',
+            part: qPart,
             question: q.prompt,
             durationSeconds: rec.durationSeconds,
             blob: rec.blob,
@@ -271,7 +303,9 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
     }
 
     // Check if ALL recorded questions already have single-question evaluations!
-    const recordedIndices = Object.keys(recordingsByQuestion).map(Number);
+    const recordedIndices = Object.keys(recordingsByQuestion)
+      .map(Number)
+      .sort((a, b) => a - b);
     const allRecordedAreEvaluated = recordedIndices.length > 0 && recordedIndices.every((idx) => evaluationsByQuestion[idx]);
 
     if (allRecordedAreEvaluated) {
@@ -284,7 +318,7 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
           if (!rec) return null;
           const az = azureMetricsByQuestion[idx];
           return {
-            part: q.part || topic.part || 'Part 2',
+            part: resolveQuestionPart(q),
             question: q.prompt,
             durationSeconds: rec.durationSeconds,
             blob: rec.blob,
@@ -296,12 +330,15 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
         })
         .filter(Boolean);
 
+      const roundToHalf = (arr, fallback) =>
+        arr.length > 0 ? Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 2) / 2 : fallback;
+
       // Average bands
       const bands = recordedIndices.map((idx) => {
         const ev = evaluationsByQuestion[idx].evaluation;
         return Number(ev.overallBand || ev.questionBreakdown?.[0]?.estimatedBand || 6.0);
       });
-      const avgBand = Math.round((bands.reduce((a, b) => a + b, 0) / bands.length) * 2) / 2;
+      const avgBand = roundToHalf(bands, 6.0);
 
       // Extract criteria bands
       const fcBands = recordedIndices.map((idx) => Number(evaluationsByQuestion[idx].evaluation.criteria?.fluencyCoherence?.band || avgBand));
@@ -309,12 +346,41 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
       const graBands = recordedIndices.map((idx) => Number(evaluationsByQuestion[idx].evaluation.criteria?.grammaticalRange?.band || avgBand));
       const prBands = recordedIndices.map((idx) => Number(evaluationsByQuestion[idx].evaluation.criteria?.pronunciation?.band || avgBand));
 
-      const avgFc = Math.round((fcBands.reduce((a, b) => a + b, 0) / fcBands.length) * 2) / 2;
-      const avgLr = Math.round((lrBands.reduce((a, b) => a + b, 0) / lrBands.length) * 2) / 2;
-      const avgGra = Math.round((graBands.reduce((a, b) => a + b, 0) / graBands.length) * 2) / 2;
-      const avgPr = Math.round((prBands.reduce((a, b) => a + b, 0) / prBands.length) * 2) / 2;
+      const avgFc = roundToHalf(fcBands, avgBand);
+      const avgLr = roundToHalf(lrBands, avgBand);
+      const avgGra = roundToHalf(graBands, avgBand);
+      const avgPr = roundToHalf(prBands, avgBand);
 
-      // Combine grammar errors & mispronounced words
+      // Dynamic part breakdown based on actual recorded question parts
+      const partBuckets = { part1: [], part2: [], part3: [] };
+      recordedIndices.forEach((idx, i) => {
+        const qPart = resolveQuestionPart(topic.questions[idx]).toLowerCase();
+        if (qPart.includes('2')) partBuckets.part2.push(bands[i]);
+        else if (qPart.includes('3')) partBuckets.part3.push(bands[i]);
+        else partBuckets.part1.push(bands[i]);
+      });
+
+      const partBreakdown = {};
+      if (partBuckets.part1.length > 0) {
+        partBreakdown.part1 = {
+          band: roundToHalf(partBuckets.part1, avgBand),
+          commentVi: `Học sinh đã hoàn thành ${partBuckets.part1.length} câu hỏi Part 1 với phản xạ trả lời tự nhiên, đúng trọng tâm câu hỏi và biết mở rộng ý hợp lý.`
+        };
+      }
+      if (partBuckets.part2.length > 0) {
+        partBreakdown.part2 = {
+          band: roundToHalf(partBuckets.part2, avgBand),
+          commentVi: `Học sinh đã hoàn thành ${partBuckets.part2.length} bài nói Part 2 với bố cục bám sát Cue Card và khả năng phát triển ý mạch lạc.`
+        };
+      }
+      if (partBuckets.part3.length > 0) {
+        partBreakdown.part3 = {
+          band: roundToHalf(partBuckets.part3, avgBand),
+          commentVi: `Học sinh đã hoàn thành ${partBuckets.part3.length} câu hỏi thảo luận Part 3 với lập luận rõ ràng và biết triển khai ví dụ minh họa.`
+        };
+      }
+
+      // Combine grammar errors, mispronounced words, vocabulary & actionable tips from AI evaluations
       const allGrammarErrors = recordedIndices.flatMap((idx) => {
         const ev = evaluationsByQuestion[idx].evaluation;
         return ev.criteria?.grammaticalRange?.errors || ev.questionBreakdown?.[0]?.grammarErrors || [];
@@ -323,11 +389,31 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
         const ev = evaluationsByQuestion[idx].evaluation;
         return ev.criteria?.pronunciation?.mispronouncedWords || ev.questionBreakdown?.[0]?.mispronouncedWords || [];
       });
+      const uniqueStrings = (items, limit = 8) => [...new Set(items.filter(Boolean))].slice(0, limit);
+      const aggregatedGoodVocab = uniqueStrings(
+        recordedIndices.flatMap((idx) => evaluationsByQuestion[idx].evaluation.criteria?.lexicalResource?.goodVocab || []),
+        8
+      );
+      const upgradeMap = new Map();
+      recordedIndices.forEach((idx) => {
+        const ups = evaluationsByQuestion[idx].evaluation.criteria?.lexicalResource?.suggestedUpgrades || [];
+        ups.forEach((u) => {
+          if (u?.original && !upgradeMap.has(u.original)) {
+            upgradeMap.set(u.original, u);
+          }
+        });
+      });
+      const aggregatedUpgrades = Array.from(upgradeMap.values()).slice(0, 6);
+      const aggregatedTips = uniqueStrings(
+        recordedIndices.flatMap((idx) => evaluationsByQuestion[idx].evaluation.nextStepTipsVi || []),
+        3
+      );
+
       const allQuestionBreakdown = recordedIndices.map((idx) => {
         const ev = evaluationsByQuestion[idx].evaluation;
         return ev.questionBreakdown?.[0] || {
           questionIndex: idx,
-          part: topic.questions[idx]?.part || topic.part || 'Part 2',
+          part: resolveQuestionPart(topic.questions[idx]),
           question: topic.questions[idx]?.prompt,
           cleanedTranscript: ev.transcripts?.[0]?.cleanedTranscript || recordingsByQuestion[idx]?.liveTranscript || '',
           estimatedBand: ev.overallBand || avgBand,
@@ -338,67 +424,69 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
       const combinedAzure = aggregateSessionAzureMetrics(azureMetricsByQuestion);
       setAzureMetrics(combinedAzure);
 
+      const sessionPartLabel = topic.part || 'Speaking';
+      const hasPart2 = partBuckets.part2.length > 0;
+      const combinedTranscriptsList = recordedIndices.map((idx) => ({
+        questionIndex: idx,
+        cleanedTranscript:
+          evaluationsByQuestion[idx].evaluation.questionBreakdown?.[0]?.cleanedTranscript ||
+          evaluationsByQuestion[idx].evaluation.transcripts?.[0]?.cleanedTranscript ||
+          recordingsByQuestion[idx]?.liveTranscript ||
+          ''
+      }));
+
       const combinedEvaluation = {
         overallBand: avgBand,
-        partBreakdown: {
-          part2: {
-            band: avgBand,
-            commentVi: `Học sinh đã hoàn thành xuất sắc ${recordedIndices.length} bài nói Part 2 với phản xạ tự nhiên, bố cục bám sát đề và khả năng phát triển ý mạch lạc.`
-          }
-        },
+        partBreakdown,
         questionBreakdown: allQuestionBreakdown,
-        transcripts: recordedIndices.map((idx) => ({
-          questionIndex: idx,
-          cleanedTranscript: evaluationsByQuestion[idx].evaluation.transcripts?.[0]?.cleanedTranscript || recordingsByQuestion[idx]?.liveTranscript || ''
-        })),
+        transcripts: combinedTranscriptsList,
         criteria: {
           fluencyCoherence: {
             band: avgFc,
-            summaryVi: `Độ trôi chảy đạt Band ${avgFc}. Tốc độ nói tự nhiên, duy trì liên tục bài nói độc thoại 1-2 phút cho từng chủ đề Part 2.`,
-            strengthsVi: ['Phản xạ tự tin, duy trì luồng ý liên tục', 'Sử dụng các liên từ chuyển ý tự nhiên'],
-            weaknessesVi: ['Đôi chỗ còn ngập ngừng nhẹ khi tìm từ vựng học thuật chuyên sâu']
+            summaryVi: hasPart2
+              ? `Độ trôi chảy đạt Band ${avgFc}. Duy trì được mạch nói tương đối ổn định xuyên suốt các chủ đề.`
+              : `Độ trôi chảy đạt Band ${avgFc}. Phản xạ trả lời trực tiếp câu hỏi Part 1 khá tự nhiên, biết nối ý và mở rộng câu trả lời.`,
+            strengthsVi: ['Phản xạ tự tin, giữ được luồng ý mạch lạc', 'Biết sử dụng từ nối cơ bản để kéo dài câu trả lời'],
+            weaknessesVi: ['Đôi chỗ còn ngập ngừng nhẹ khi diễn đạt ý chi tiết']
           },
           lexicalResource: {
             band: avgLr,
-            summaryVi: `Vốn từ vựng đạt Band ${avgLr}. Đã vận dụng được nhiều collocations và tính từ miêu tả địa điểm, trải nghiệm và thiên nhiên.`,
-            goodVocab: ['bustling metropolis', 'breathtaking landscape', 'tourist hotspot', 'unwind', 'tranquil atmosphere'],
-            suggestedUpgrades: [
-              { original: 'very crowded', better: 'densely populated / teeming with tourists' },
-              { original: 'nice place', better: 'picturesque destination / scenic retreat' }
-            ]
+            summaryVi: `Vốn từ vựng đạt Band ${avgLr}. Đã vận dụng được các từ vựng và cụm diễn đạt phù hợp với chủ đề câu hỏi.`,
+            goodVocab: aggregatedGoodVocab,
+            suggestedUpgrades: aggregatedUpgrades
           },
           grammaticalRange: {
             band: avgGra,
-            summaryVi: `Ngữ pháp đạt Band ${avgGra}. Kết hợp linh hoạt giữa thì hiện tại hoàn thành, quá khứ đơn và cấu trúc tương lai/ước muốn.`,
+            summaryVi: `Ngữ pháp đạt Band ${avgGra}. Sử dụng được các cấu trúc câu thông dụng đúng ngữ cảnh câu hỏi.`,
             errors: allGrammarErrors,
-            advancedStructuresUsed: ['Present Perfect tense', 'Relative clauses', 'Conditional structures']
+            advancedStructuresUsed: ['Compound sentences', 'Reason & example clauses', 'Appropriate verb tenses']
           },
           pronunciation: {
             band: avgPr,
-            summaryVi: `Phát âm đạt Band ${avgPr}. Ngữ điệu tự nhiên, đa số từ phát âm rõ ràng, trọng âm chuẩn xác.`,
+            summaryVi: `Phát âm đạt Band ${avgPr}. Đa số từ vựng phát âm rõ ràng; cần chú ý thêm trọng âm từ và âm cuối.`,
             mispronouncedWords: allWeakWords
           }
         },
-        teacherSummaryVi: `Chúc mừng bạn đã hoàn thành trọn bộ ${recordedIndices.length} bài nói Speaking Part 2! Band điểm tổng thể ước tính đạt ${avgBand.toFixed(1)}. Bạn có phản xạ nói tự nhiên, vốn từ miêu tả phong phú. Hãy lưu ý các lỗi ngữ pháp và cách phát âm trọng âm đã được chỉ rõ ở trên để tiếp tục bứt phá lên Band 7.0+ nhé!`,
-        strengthsVi: [
-          'Duy trì bài nói Part 2 liên tục không bị đứt quãng',
-          'Vốn từ miêu tả địa điểm, du lịch và thiên nhiên khá phong phú',
-          'Bố cục trả lời bám sát các câu hỏi gợi ý trên Cue Card'
-        ],
-        weaknessesVi: [
-          'Cần chú ý thêm đuôi thì quá khứ (-ed) và danh từ số nhiều (-s/-es)',
-          'Nên đa dạng thêm cấu trúc câu phức để đẩy tiêu chí Grammar lên 7.0+'
-        ],
-        actionableTipsVi: [
-          'Luyện tập phát âm lại các từ vựng bị gạch chân đỏ theo chuẩn phiên âm IPA',
-          'Áp dụng các mẫu câu nâng cấp Band 7.5 - 8.0 vào bài nói tiếp theo'
-        ]
+        teacherSummaryVi: `Chúc mừng bạn đã hoàn thành trọn bộ ${recordedIndices.length} câu nói ${sessionPartLabel} (${topic.title})! Band điểm tổng thể ước tính đạt ${avgBand.toFixed(1)}. Hãy xem lại chi tiết lỗi ngữ pháp, từ phát âm cần lưu ý và các bài mẫu nâng cấp cho từng câu hỏi ở trên để tiến bộ nhanh nhất nhé!`,
+        nextStepTipsVi:
+          aggregatedTips.length > 0
+            ? aggregatedTips
+            : [
+                'Luyện phát âm lại các từ vựng cần lưu ý theo chuẩn phiên âm IPA ở từng câu hỏi',
+                'Mở rộng mỗi câu trả lời Part 1 lên 2–4 câu theo công thức: Trả lời trực tiếp + Lý do/Ví dụ',
+                'Áp dụng các cụm từ vựng ghi điểm và mẫu câu nâng cấp vào lượt luyện tập tiếp theo'
+              ]
       };
 
       setEvaluation(combinedEvaluation);
       setSubmittedResponses(responsesList);
       setIsAnalyzing(false);
       setAnalysisStep('Hoàn thành!');
+
+      const combinedTranscriptText = combinedTranscriptsList
+        .map((t, i) => (t.cleanedTranscript ? `Q${recordedIndices[i] + 1}: ${t.cleanedTranscript}` : ''))
+        .filter(Boolean)
+        .join('\n');
 
       // Step 3: Run Google Drive & Google Sheets submission
       submitSpeakingEvaluationToSystem({
@@ -410,7 +498,7 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
         audioBase64: responsesList[0]?.base64 || null,
         audioMimeType: responsesList[0]?.mimeType || 'audio/webm',
         mode: 'practice',
-        transcript: combinedAzure?.transcript || responsesList[0]?.liveTranscript || ''
+        transcript: combinedTranscriptText || combinedAzure?.transcript || responsesList[0]?.liveTranscript || ''
       }).catch((submitErr) => {
         console.warn('Background submission note:', submitErr);
       });
@@ -427,7 +515,7 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
           const rec = recordingsByQuestion[idx];
           if (!rec) return null;
           return {
-            part: topic.part || 'Part 1',
+            part: resolveQuestionPart(q),
             question: q.prompt,
             durationSeconds: rec.durationSeconds,
             blob: rec.blob,
@@ -448,7 +536,9 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
               if (res?.hasData) {
                 updatedAzureMetrics[idx] = res;
               }
-            } catch (e) {}
+            } catch (azureErr) {
+              console.warn('Azure assessment skipped:', azureErr);
+            }
           }
         })
       );
@@ -665,6 +755,48 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
         {/* VIEW 1: RECORDING FLOW (When not evaluated yet) */}
         {!evaluation && !isAnalyzing && (
           <div>
+            {/* Topic Group Tabs (when session organizes questions into multiple topics) */}
+            {topicGroups.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+                {topicGroups.map((grp) => {
+                  const isActiveGroup = grp.indices.includes(currentQuestionIndex);
+                  const groupRecorded = grp.indices.filter((i) => Boolean(recordingsByQuestion[i])).length;
+                  const groupEvaluated = grp.indices.filter((i) => Boolean(evaluationsByQuestion[i])).length;
+                  const isGroupDone = groupRecorded === grp.indices.length;
+
+                  return (
+                    <button
+                      key={grp.id}
+                      type="button"
+                      onClick={() => {
+                        const firstUnrecorded = grp.indices.find((i) => !recordingsByQuestion[i]);
+                        setCurrentQuestionIndex(firstUnrecorded !== undefined ? firstUnrecorded : grp.indices[0]);
+                      }}
+                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        isActiveGroup
+                          ? 'bg-gradient-to-r from-[#2c4482] to-[#1e3061] text-white border-primary shadow-sm'
+                          : isGroupDone
+                          ? 'bg-emerald-50/80 text-emerald-900 border-emerald-200 hover:bg-emerald-100/70'
+                          : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className={`text-xs font-extrabold block truncate ${isActiveGroup ? 'text-white' : 'text-gray-900'}`}>
+                          {grp.title}
+                        </span>
+                        <span className={`text-[11px] font-medium ${isActiveGroup ? 'text-blue-100' : 'text-gray-500'}`}>
+                          Câu {grp.indices[0] + 1}–{grp.indices[grp.indices.length - 1] + 1} • {groupEvaluated > 0 ? `${groupEvaluated}/${grp.indices.length} đã chấm` : `${groupRecorded}/${grp.indices.length} đã thu`}
+                        </span>
+                      </div>
+                      {isGroupDone && (
+                        <CheckCircle2 size={16} className={isActiveGroup ? 'text-emerald-300 shrink-0' : 'text-emerald-600 shrink-0'} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Question Stepper Tabs */}
             <div className="flex items-center gap-2 mb-4 overflow-x-auto no-scrollbar pb-1">
               {topic.questions.map((q, idx) => {
@@ -709,10 +841,17 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
 
             {/* Main Question Card */}
             <div className="bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-8 shadow-xs mb-6">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[11px] font-black uppercase tracking-wider text-primary bg-primary/10 px-2.5 py-1 rounded-lg">
-                  Câu hỏi {currentQuestionIndex + 1} / {totalQuestions} ({currentQuestion.part || topic.part || 'Part 2'})
-                </span>
+              <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-primary bg-primary/10 px-2.5 py-1 rounded-lg">
+                    Câu hỏi {currentQuestionIndex + 1} / {totalQuestions} ({resolveQuestionPart(currentQuestion)})
+                  </span>
+                  {currentQuestion.topicTitle && (
+                    <span className="text-[11px] font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
+                      {currentQuestion.topicTitle}
+                    </span>
+                  )}
+                </div>
                 <span className="text-xs text-gray-400 font-medium flex items-center gap-1">
                   <Clock size={13} />
                   <span>Gợi ý nói ~{currentQuestion.recommendedDuration || 30} giây</span>
@@ -754,86 +893,88 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
                 </h1>
               )}
 
-              {/* 60s Preparation Timer & Scratchpad (Toggle section for Part 2) */}
-              <div className="mb-5">
-                <button
-                  type="button"
-                  onClick={() => setShowPrepSection(!showPrepSection)}
-                  className="inline-flex items-center gap-2 text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 border border-indigo-200 px-3.5 py-2 rounded-xl transition-all cursor-pointer"
-                >
-                  <Edit3 size={14} />
-                  <span>
-                    {showPrepSection ? 'Thu gọn đồng hồ chuẩn bị & giấy nháp' : '⏱️ 60s Chuẩn bị dàn ý & Giấy nháp điện tử (Bấm để mở)'}
-                  </span>
-                </button>
+              {/* 60s Preparation Timer & Scratchpad (Only for Part 2 Cue Cards) */}
+              {isPart2Question(currentQuestion) && (
+                <div className="mb-5">
+                  <button
+                    type="button"
+                    onClick={() => setShowPrepSection(!showPrepSection)}
+                    className="inline-flex items-center gap-2 text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 border border-indigo-200 px-3.5 py-2 rounded-xl transition-all cursor-pointer"
+                  >
+                    <Edit3 size={14} />
+                    <span>
+                      {showPrepSection ? 'Thu gọn đồng hồ chuẩn bị & giấy nháp' : '⏱️ 60s Chuẩn bị dàn ý & Giấy nháp điện tử (Bấm để mở)'}
+                    </span>
+                  </button>
 
-                {showPrepSection && (
-                  <div className="mt-3 p-4 bg-indigo-50/40 rounded-2xl border border-indigo-200/80 animate-pop-in space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-gray-700">Đồng hồ chuẩn bị:</span>
-                        <div className="font-mono text-lg font-black text-indigo-700 bg-white px-3 py-1 rounded-lg border border-indigo-200 shadow-2xs">
-                          00:{String(prepTimeLeft).padStart(2, '0')}
+                  {showPrepSection && (
+                    <div className="mt-3 p-4 bg-indigo-50/40 rounded-2xl border border-indigo-200/80 animate-pop-in space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-gray-700">Đồng hồ chuẩn bị:</span>
+                          <div className="font-mono text-lg font-black text-indigo-700 bg-white px-3 py-1 rounded-lg border border-indigo-200 shadow-2xs">
+                            00:{String(prepTimeLeft).padStart(2, '0')}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {!isPrepTimerRunning ? (
+                            <button
+                              type="button"
+                              onClick={() => setIsPrepTimerRunning(true)}
+                              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
+                            >
+                              <Play size={12} />
+                              <span>Bắt đầu 60s</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setIsPrepTimerRunning(false)}
+                              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
+                            >
+                              <Pause size={12} />
+                              <span>Tạm dừng</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsPrepTimerRunning(false);
+                              setPrepTimeLeft(60);
+                            }}
+                            className="px-3 py-1.5 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+                          >
+                            Đặt lại
+                          </button>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {!isPrepTimerRunning ? (
-                          <button
-                            type="button"
-                            onClick={() => setIsPrepTimerRunning(true)}
-                            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
-                          >
-                            <Play size={12} />
-                            <span>Bắt đầu 60s</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setIsPrepTimerRunning(false)}
-                            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
-                          >
-                            <Pause size={12} />
-                            <span>Tạm dừng</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsPrepTimerRunning(false);
-                            setPrepTimeLeft(60);
-                          }}
-                          className="px-3 py-1.5 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-                        >
-                          Đặt lại
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] font-bold text-gray-600 block mb-1">
-                        Ghi nhanh từ khóa & dàn ý (Keywords & Bullet points):
-                      </label>
-                      <textarea
-                        value={prepNotesByQuestion[currentQuestionIndex] || ''}
-                        onChange={(e) => setPrepNotesByQuestion({
-                          ...prepNotesByQuestion,
-                          [currentQuestionIndex]: e.target.value
-                        })}
-                        placeholder="Ví dụ:
+                      <div>
+                        <label className="text-[11px] font-bold text-gray-600 block mb-1">
+                          Ghi nhanh từ khóa & dàn ý (Keywords & Bullet points):
+                        </label>
+                        <textarea
+                          value={prepNotesByQuestion[currentQuestionIndex] || ''}
+                          onChange={(e) => setPrepNotesByQuestion({
+                            ...prepNotesByQuestion,
+                            [currentQuestionIndex]: e.target.value
+                          })}
+                          placeholder="Ví dụ:
 - Where: Da Nang, coastal city in Central Vietnam
 - Time: Born and raised, 20 years
 - Famous for: My Khe Beach, Dragon Bridge, fresh seafood
 - Likes: Laid-back atmosphere, friendly locals, clean air
 - Dislikes: Heavy rain in late autumn, humid summers
 - Future: Definitely continue living here, booming tech hub..."
-                        rows={4}
-                        className="w-full bg-white border border-gray-300 rounded-xl p-3 text-xs text-gray-900 focus:outline-none focus:border-primary font-mono leading-relaxed"
-                      />
+                          rows={4}
+                          className="w-full bg-white border border-gray-300 rounded-xl p-3 text-xs text-gray-900 focus:outline-none focus:border-primary font-mono leading-relaxed"
+                        />
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
               {/* Hint & Keywords */}
               {currentQuestion.hintVi && (
@@ -958,7 +1099,7 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
                           <span>Kết Quả Đánh Giá Tức Thì (Câu {currentQuestionIndex + 1})</span>
                         </span>
                         <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-500/25 text-emerald-200 border border-emerald-400/30 rounded-full">
-                          {currentQuestion.part || topic.part || 'Part 2'} Cue Card
+                          {resolveQuestionPart(currentQuestion)}{isPart2Question(currentQuestion) ? ' Cue Card' : currentQuestion.topicTitle ? ` • ${currentQuestion.topicTitle}` : ' Interview'}
                         </span>
                       </div>
                       <h3 className="text-base sm:text-lg font-black tracking-tight leading-snug">
@@ -1245,7 +1386,7 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
                   </div>
                   <p className="text-[11px] text-gray-500 mt-0.5">
                     {evaluatedCount === totalQuestions
-                      ? 'Bạn đã hoàn tất chấm điểm toàn bộ 4 bài nói Part 2! Bấm nút bên cạnh để xem báo cáo tổng hợp.'
+                      ? `Bạn đã hoàn tất chấm điểm toàn bộ ${totalQuestions} câu nói! Bấm nút bên cạnh để xem báo cáo tổng hợp.`
                       : isAllRecorded
                       ? 'Bạn đã thu âm đầy đủ các câu. Bấm nộp bài để xem báo cáo đánh giá toàn diện!'
                       : `Hãy tiếp tục nói ${totalQuestions - recordedCount} câu còn lại, hoặc xem tổng kết ngay khi sẵn sàng.`}
@@ -1262,7 +1403,7 @@ export default function SpeakingPracticeRoom({ customTopicId }) {
                 <Sparkles size={16} className="text-amber-300" />
                 <span>
                   {evaluatedCount === totalQuestions
-                    ? `XEM BÁO CÁO TỔNG HỢP CẢ ${totalQuestions} BÀI NÓI`
+                    ? `XEM BÁO CÁO TỔNG HỢP CẢ ${totalQuestions} CÂU NÓI`
                     : `NỘP VÀ XEM BÁO CÁO TỔNG HỢP (${recordedCount}/${totalQuestions} CÂU)`}
                 </span>
               </button>

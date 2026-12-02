@@ -175,6 +175,27 @@ export const PRACTICE_LIST = [
 
   // ==================== IELTS PRE ====================
   {
+    id: 'pre-ielts-extra-session-2',
+    category: 'ielts',
+    levelId: 'pre-ielts',
+    levelLabel: 'Pre IELTS',
+    session: 'Extra Session 2',
+    skill: 'Speaking',
+    title: 'Extra Session 2: Speaking Part 1 (Family, Hometown & Work/Studies)',
+    description: 'Luyện tập IELTS Speaking Part 1 gồm 10 câu hỏi qua 3 chủ đề trọng tâm: Family & Relationships (4 câu), Hometown & Places (3 câu) và Work, Studies & Feelings (3 câu). Chấm phát âm IPA qua Azure Speech và nhận xét 4 tiêu chí IELTS tức thì.',
+    totalQuestions: 10,
+    duration: '15 - 20 phút',
+    status: 'open',
+    dueDate: 'Luyện nói AI & Nhận xét điểm tức thì',
+    exercisesCount: 3,
+    audioTracksCount: 0,
+    tag: 'Pre-IELTS Band 4.0 - 5.5',
+    isSpeaking: true,
+    speakingTopicId: 'pre-ielts-extra-session-2',
+    instantEvaluationPerQuestion: true,
+    isFeatured: true
+  },
+  {
     id: 'pre-ielts-extra-session-1',
     category: 'ielts',
     levelId: 'pre-ielts',
