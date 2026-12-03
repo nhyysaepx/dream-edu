@@ -302,6 +302,14 @@ function checkAccuracy(userAnswer, primaryAnswer, acceptableList = []) {
   });
 }
 
+// Match a choice answer using exact match or leading option token (safe for Roman numerals like v vs vii)
+function matchChoiceTarget(cleanUser, cleanTarget) {
+  if (!cleanUser || !cleanTarget) return false;
+  if (cleanUser === cleanTarget) return true;
+  const userFirstToken = cleanUser.split(/[\s.)]+/)[0];
+  return userFirstToken === cleanTarget;
+}
+
 // Word counter
 function countWords(str) {
   if (!str || !str.trim()) return 0;
@@ -492,6 +500,7 @@ export default function TestRoom() {
   const evaluation = useMemo(() => {
     let correctCount = 0;
     const results = {};
+    const usedPairTokens = {};
 
     allQuestions.forEach(q => {
       const userVal = userAnswers[q.id] || '';
@@ -499,8 +508,28 @@ export default function TestRoom() {
 
       if (q.type === 'choice') {
         const cleanUser = (userVal || '').trim().toUpperCase();
-        const cleanAnswer = (q.answer || q.primaryAnswer || '').trim().toUpperCase();
-        isCorrect = cleanUser === cleanAnswer || cleanUser.startsWith(cleanAnswer);
+        const userFirstToken = cleanUser.split(/[\s.)]+/)[0];
+        const targetList = [
+          q.answer,
+          q.primaryAnswer,
+          ...(Array.isArray(q.acceptable) ? q.acceptable : []),
+          ...(Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers : []),
+        ]
+          .filter(Boolean)
+          .map(v => v.toString().trim().toUpperCase());
+
+        const matched = targetList.some(cleanAnswer => matchChoiceTarget(cleanUser, cleanAnswer));
+        if (matched) {
+          if (q.pairGroup) {
+            if (!usedPairTokens[q.pairGroup]) usedPairTokens[q.pairGroup] = new Set();
+            if (!usedPairTokens[q.pairGroup].has(userFirstToken)) {
+              usedPairTokens[q.pairGroup].add(userFirstToken);
+              isCorrect = true;
+            }
+          } else {
+            isCorrect = true;
+          }
+        }
       } else {
         isCorrect = checkAccuracy(userVal, q.answer || q.primaryAnswer, q.acceptable || []);
       }
@@ -793,6 +822,81 @@ export default function TestRoom() {
     }
     return currentPartQuestions;
   }, [currentPart, filterMode, isSubmitted, evaluation.results]);
+
+  const collectSectionQuestionIds = (sec) => {
+    if (!sec) return [];
+    const ids = [];
+    if (Array.isArray(sec.questionIds)) ids.push(...sec.questionIds);
+    if (Array.isArray(sec.items)) {
+      sec.items.forEach(it => it?.questionId && ids.push(it.questionId));
+    }
+    if (Array.isArray(sec.rows)) {
+      sec.rows.forEach(row => row?.cells?.forEach(c => c?.questionId && ids.push(c.questionId)));
+    }
+    if (Array.isArray(sec.sections)) {
+      sec.sections.forEach(subSec => {
+        subSec?.items?.forEach(it => it?.questionId && ids.push(it.questionId));
+        subSec?.afterItems?.forEach(it => it?.questionId && ids.push(it.questionId));
+        subSec?.subsections?.forEach(sub => sub?.items?.forEach(it => it?.questionId && ids.push(it.questionId)));
+      });
+    }
+    return ids;
+  };
+
+  const renderExplanationEvidence = (evalResult, evidenceLabel = 'Trích đoạn băng nghe:') => {
+    if (!evalResult || (!evalResult.explanation && !evalResult.evidence)) return null;
+    return (
+      <div className="space-y-1.5 text-xs">
+        {evalResult.explanation && (
+          <div className={`border rounded-lg p-2.5 leading-relaxed ${currentTheme.cardSubtle}`}>
+            <div className="font-bold flex items-center gap-1 mb-1 text-current">
+              <Sparkles size={12} />
+              <span>Giải thích chi tiết:</span>
+            </div>
+            <p>{evalResult.explanation}</p>
+          </div>
+        )}
+        {evalResult.evidence && (
+          <div className={`border-l-2 border-current p-2 italic ${currentTheme.cardSubtle}`}>
+            <span className="font-semibold not-italic block text-[10px] opacity-70">{evidenceLabel}</span>
+            &ldquo;{evalResult.evidence}&rdquo;
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderSectionReviewList = (sec) => {
+    if (!isSubmitted) return null;
+    const qIds = collectSectionQuestionIds(sec);
+    const items = qIds
+      .map(qid => ({ qid, evalResult: evaluation.results[qid] }))
+      .filter(({ evalResult }) => evalResult && (evalResult.explanation || evalResult.evidence));
+    if (items.length === 0) return null;
+
+    return (
+      <div className={`mt-4 pt-4 border-t ${currentTheme.divider} space-y-3`}>
+        <div className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5 opacity-80">
+          <Sparkles size={13} />
+          <span>Giải thích &amp; Trích đoạn băng nghe ({items.length} câu)</span>
+        </div>
+        <div className="space-y-2.5">
+          {items.map(({ qid, evalResult }) => (
+            <div key={qid} className={`rounded-xl border p-3 space-y-1.5 ${currentTheme.cardSubtle}`}>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-extrabold">Câu {qid}</span>
+                <span className={evalResult.isCorrect ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
+                  {evalResult.isCorrect ? `✓ Đúng (${evalResult.correctAnswer})` : `✗ Đáp án: ${evalResult.correctAnswer}`}
+                </span>
+              </div>
+              {renderExplanationEvidence(evalResult)}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
 
   return (
     <div className={`min-h-screen pb-28 select-text font-sans transition-colors ${currentTheme.root} ${currentFont.container}`}>
@@ -1456,6 +1560,9 @@ export default function TestRoom() {
                             </tbody>
                           </table>
                         </div>
+                        <div className="px-3 pb-4 sm:px-5 sm:pb-5">
+                          {renderSectionReviewList(sec)}
+                        </div>
                       </div>
                     );
                   }
@@ -1809,6 +1916,8 @@ export default function TestRoom() {
                           </div>
                         )}
 
+                        {renderSectionReviewList(sec)}
+
                       </div>
                     );
                   }
@@ -1836,6 +1945,16 @@ export default function TestRoom() {
                             </p>
                           )}
                         </div>
+
+                        {sec.imageUrl && (
+                          <div className="rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white p-2 sm:p-3">
+                            <img
+                              src={sec.imageUrl}
+                              alt={sec.imageAlt || sec.title || 'Sơ đồ bài nghe'}
+                              className="w-full max-w-2xl mx-auto h-auto rounded-xl object-contain"
+                            />
+                          </div>
+                        )}
 
                         {sec.legend && (
                           <div className={`p-4 rounded-2xl border ${currentTheme.banner} space-y-2 text-xs sm:text-sm`}>
@@ -1868,7 +1987,7 @@ export default function TestRoom() {
                                 key={q.id}
                                 id={`q-${q.id}`}
                                 onClick={() => setActiveQuestionId(q.id)}
-                                className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all cursor-pointer ${
+                                className={`p-3.5 rounded-2xl border space-y-2.5 transition-all cursor-pointer ${
                                   isSubmitted
                                     ? evalResult?.isCorrect
                                       ? 'ring-2 ring-emerald-500/50 bg-emerald-50/20'
@@ -1878,56 +1997,64 @@ export default function TestRoom() {
                                       : currentTheme.cardSubtle
                                 }`}
                               >
-                                <div className="flex items-center gap-3">
-                                  <span className={`w-7 h-7 rounded-xl font-extrabold text-xs flex items-center justify-center shrink-0 ${
-                                    isActive ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
-                                  }`}>
-                                    {q.id}
-                                  </span>
-                                  <span className="font-medium text-xs sm:text-sm text-gray-800 dark:text-gray-200">
-                                    {itemLabel}
-                                  </span>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-auto">
-                                  {matchingOptions.map((optLetter) => {
-                                    const isSelected = userAnswers[q.id] === optLetter;
-                                    const isCorrectChoice = isSubmitted && (q.answer === optLetter || q.primaryAnswer === optLetter);
-                                    const isWrongSelected = isSubmitted && isSelected && !evalResult?.isCorrect;
-
-                                    return (
-                                      <button
-                                        key={optLetter}
-                                        type="button"
-                                        disabled={isTimeUp || isSubmitted}
-                                        onClick={() => handleAnswerChange(q.id, optLetter)}
-                                        className={`w-9 h-9 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center justify-center border ${
-                                          isSubmitted
-                                            ? isCorrectChoice
-                                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                                              : isWrongSelected
-                                                ? 'bg-rose-600 text-white border-rose-600'
-                                                : 'bg-gray-100 dark:bg-gray-800 text-gray-400 border-gray-200 dark:border-gray-700 opacity-60'
-                                            : isSelected
-                                              ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                              : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'
-                                        }`}
-                                      >
-                                        {optLetter}
-                                      </button>
-                                    );
-                                  })}
-
-                                  {isSubmitted && evalResult && (
-                                    <span className="ml-2 text-xs font-bold">
-                                      {evalResult.isCorrect ? (
-                                        <span className="text-emerald-600 flex items-center gap-0.5"><CheckCircle2 size={15} /> Đúng</span>
-                                      ) : (
-                                        <span className="text-rose-600 flex items-center gap-0.5"><XCircle size={15} /> Đáp án: {evalResult.correctAnswer}</span>
-                                      )}
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                  <div className="flex items-center gap-3">
+                                    <span className={`w-7 h-7 rounded-xl font-extrabold text-xs flex items-center justify-center shrink-0 ${
+                                      isActive ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
+                                    }`}>
+                                      {q.id}
                                     </span>
-                                  )}
+                                    <span className="font-medium text-xs sm:text-sm text-gray-800 dark:text-gray-200">
+                                      {itemLabel}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-auto">
+                                    {matchingOptions.map((optLetter) => {
+                                      const isSelected = userAnswers[q.id] === optLetter;
+                                      const isCorrectChoice = isSubmitted && (q.answer === optLetter || q.primaryAnswer === optLetter);
+                                      const isWrongSelected = isSubmitted && isSelected && !evalResult?.isCorrect;
+
+                                      return (
+                                        <button
+                                          key={optLetter}
+                                          type="button"
+                                          disabled={isTimeUp || isSubmitted}
+                                          onClick={() => handleAnswerChange(q.id, optLetter)}
+                                          className={`w-9 h-9 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center justify-center border ${
+                                            isSubmitted
+                                              ? isCorrectChoice
+                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                                : isWrongSelected
+                                                  ? 'bg-rose-600 text-white border-rose-600'
+                                                  : 'bg-gray-100 dark:bg-gray-800 text-gray-400 border-gray-200 dark:border-gray-700 opacity-60'
+                                              : isSelected
+                                                ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                                                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'
+                                          }`}
+                                        >
+                                          {optLetter}
+                                        </button>
+                                      );
+                                    })}
+
+                                    {isSubmitted && evalResult && (
+                                      <span className="ml-2 text-xs font-bold">
+                                        {evalResult.isCorrect ? (
+                                          <span className="text-emerald-600 flex items-center gap-0.5"><CheckCircle2 size={15} /> Đúng</span>
+                                        ) : (
+                                          <span className="text-rose-600 flex items-center gap-0.5"><XCircle size={15} /> Đáp án: {evalResult.correctAnswer}</span>
+                                        )}
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
+
+                                {isSubmitted && evalResult && (
+                                  <div className={`pt-2.5 border-t ${currentTheme.divider}`}>
+                                    {renderExplanationEvidence(evalResult)}
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
@@ -2036,11 +2163,7 @@ export default function TestRoom() {
                                       </div>
                                     </div>
                                   )}
-                                  {evalResult.explanation && (
-                                    <div className={`border rounded-lg p-2.5 leading-relaxed ${currentTheme.cardSubtle}`}>
-                                      <p>{evalResult.explanation}</p>
-                                    </div>
-                                  )}
+                                  {renderExplanationEvidence(evalResult)}
                                 </div>
                               )}
                             </div>

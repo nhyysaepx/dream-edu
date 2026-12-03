@@ -484,7 +484,10 @@ export default function TestDetail() {
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6 flex items-center gap-4">
                   <span className="text-sm font-semibold text-gray-700">Audio Preview (Part 1):</span>
                   <audio controls className="w-full max-w-md h-9">
-                    <source src={exam.audioTracks[1]} type="audio/mpeg" />
+                    <source
+                      src={exam.audioTracks[1]}
+                      type={exam.audioTracks[1].endsWith('.m4a') ? 'audio/mp4' : 'audio/mpeg'}
+                    />
                     Trình duyệt không hỗ trợ audio element.
                   </audio>
                 </div>
