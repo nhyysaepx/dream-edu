@@ -91,7 +91,10 @@ export const HOMEWORK_LIST = [
     exercisesCount: 7,
     audioTracksCount: 7,
     tag: 'Pre-Intermediate 4.0 - 5.0',
-    isFeatured: true
+    isFeatured: true,
+    vocabId: 'pre-ielts-listening-3',
+    vocabCount: 30,
+    vocabLabel: 'Học 30 từ vựng Listening 3'
   },
   {
     id: 'pre-ielts-reading-3',
@@ -129,7 +132,10 @@ export const HOMEWORK_LIST = [
     passagesCount: 17,
     audioTracksCount: 11,
     tag: 'Pre-Intermediate 4.0 - 5.0',
-    isFeatured: true
+    isFeatured: true,
+    vocabId: 'pre-ielts-listening-3',
+    vocabCount: 30,
+    vocabLabel: 'Học 30 từ vựng Listening 3'
   },
   {
     id: 'intermediate-reading-6',

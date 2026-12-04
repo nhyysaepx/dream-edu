@@ -9,6 +9,7 @@ export const PRE_IELTS_LISTENING_3_DETAIL = {
   levelId: 'pre-ielts',
   session: 'Buổi 3 - Pre-IELTS Listening (Section 3: Academic Discussion)',
   skill: 'Listening',
+  vocabId: 'pre-ielts-listening-3',
   description:
     'Trọn bộ bài tập về nhà Listening Buổi 3 gồm 7 bài nghe (Tracks 21–27, tổng 22 câu hỏi) rèn luyện kỹ năng nghe thảo luận nhóm trong IELTS Section 3: nhận diện ý kiến từng người nói, hoàn thành ghi chú (Note Completion), dán nhãn sơ đồ (Diagram Labelling), chọn nhiều đáp án (Choose TWO) và đề thi thực hành Section 3.',
   totalQuestions: 22,
