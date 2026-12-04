@@ -1095,6 +1095,7 @@ export default function CombinedPracticeTestView({
             </div>
 
             <AudioPlayer
+              key={activeListeningPassage.id}
               src={activeListeningPassage.audioSrc}
               title={activeListeningPassage.title}
             />
@@ -2510,12 +2511,19 @@ export default function CombinedPracticeTestView({
       {/* STUDENT INFO MODAL */}
       <StudentRequiredModal
         isOpen={showStudentModal}
-        onClose={() => setShowStudentModal(false)}
-        onSave={(info) => {
-          setStudent(info);
+        allowClose={false}
+        defaultLevel={test?.level || test?.title || ''}
+        onClose={() => {
+          if (student.name && student.className) {
+            setShowStudentModal(false);
+          }
+        }}
+        onConfirm={(updated) => {
+          setStudent(updated);
           setShowStudentModal(false);
         }}
-        initialStudent={student}
+        title={mode === 'practice' ? 'Thông tin luyện tập (Practice)' : 'Thông tin học sinh (Homework)'}
+        subtitle="Vui lòng xác nhận Họ tên và Mã lớp trước khi làm bài để kết quả được lưu và gửi đến giáo viên."
       />
     </div>
   );
