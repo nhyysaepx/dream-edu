@@ -5,6 +5,7 @@ import { REVISION_MIDTERM_1_ENGLISH_12_PRACTICE_DETAIL } from './details/revisio
 import { IELTS_ADVANCED_READING_SUPPLEMENTARY_PRACTICE_DETAIL } from './details/ielts-advanced-reading-supplementary.js';
 import { REVISION_MIDTERM_1_ENGLISH_10_PRACTICE_DETAIL } from './details/revision-midterm-1-english-10.js';
 import { PRE_IELTS_EXTRA_SESSION_1_PRACTICE_DETAIL } from './details/pre-ielts-extra-session-1.js';
+import { PRE_IELTS_TEST_1_PRACTICE_DETAIL } from './details/pre-ielts-test-1.js';
 import { PRE_IELTS_READING_3_PRACTICE_DETAIL } from './details/pre-ielts-reading-3.js';
 import { PRE_IELTS_READING_2_PRACTICE_DETAIL } from './details/pre-ielts-reading-2.js';
 import { PRE_IELTS_READING_1_PRACTICE_DETAIL } from './details/pre-ielts-reading-1.js';
@@ -58,6 +59,9 @@ export function getPracticeDetailById(id) {
       session: 'Buổi 2 - Luyện tập trên lớp (In-Class Practice)',
       title: 'PRACTICE - Listening 2 - Sailing Course & City Bike Tour'
     };
+  }
+  if (id === 'pre-ielts-test-1') {
+    return PRE_IELTS_TEST_1_PRACTICE_DETAIL;
   }
   if (id === 'pre-ielts-extra-session-1') {
     return PRE_IELTS_EXTRA_SESSION_1_PRACTICE_DETAIL;

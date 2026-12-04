@@ -4,6 +4,7 @@ import ReadingHomeworkView from '../components/homework/ReadingHomeworkView';
 import ListeningHomeworkView from '../components/homework/ListeningHomeworkView';
 import SchoolPracticeView from '../components/homework/SchoolPracticeView';
 import PreIeltsListening1View from '../components/homework/PreIeltsListening1View';
+import CombinedPracticeTestView from '../components/homework/CombinedPracticeTestView';
 import SpeakingPracticeRoom from './SpeakingPracticeRoom';
 import { getPracticeDetailById, PRE_IELTS_READING_2_PRACTICE_DETAIL } from '../data/practiceData';
 
@@ -14,6 +15,21 @@ export default function PracticeDetail() {
   // Speaking exercises: Render the full-fledged Speaking Practice Room
   if (practice?.skill === 'Speaking' || practice?.isSpeaking) {
     return <SpeakingPracticeRoom customTopicId={practice.speakingTopicId || practice.id} />;
+  }
+
+  // Combined sequential test (Listening -> Reading -> Writing)
+  if (practice?.isCombinedTest || practice?.layout === 'combined-test') {
+    return (
+      <CombinedPracticeTestView
+        key={practice.id}
+        test={practice}
+        mode="practice"
+        parentPath="/practice"
+        parentLabel="Phòng Luyện tập"
+        storagePrefix="dream_practice_"
+        historyKey="dream_practice_history"
+      />
+    );
   }
 
   // School English exercises (Lớp 6-12 / Đề cương / SGK Global Success):

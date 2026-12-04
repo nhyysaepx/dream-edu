@@ -51,7 +51,11 @@ export function getExerciseStructure(exercise) {
   let totalQuestions = 0;
 
   if (!exercise || typeof exercise !== 'object') {
-    return { totalQuestions, validQuestionIds, groupQuestionMap, passageIds };
+    if (exercise.writingTask?.id) {
+    validQuestionIds.add(exercise.writingTask.id);
+  }
+
+  return { totalQuestions, validQuestionIds, groupQuestionMap, passageIds };
   }
 
   if (Array.isArray(exercise.passages) && exercise.passages.length > 0) {
@@ -107,6 +111,10 @@ export function getExerciseStructure(exercise) {
     });
   }
 
+  if (exercise.writingTask?.id) {
+    validQuestionIds.add(exercise.writingTask.id);
+  }
+
   return { totalQuestions, validQuestionIds, groupQuestionMap, passageIds };
 }
 
@@ -147,6 +155,12 @@ export function computeExerciseContentVersion(exercise) {
             a: item?.acceptedAnswers || item?.correctKey || item?.correctWord || '',
           })),
         }))
+      : undefined,
+    writingTask: exercise.writingTask
+      ? {
+          id: exercise.writingTask.id || '',
+          title: exercise.writingTask.title || '',
+        }
       : undefined,
   };
 

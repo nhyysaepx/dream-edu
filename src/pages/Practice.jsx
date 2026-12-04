@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
   Search, 
@@ -16,7 +16,6 @@ import {
   Flame,
   Award,
   Layers,
-  ChevronRight,
   Compass,
   Mic
 } from 'lucide-react';
@@ -24,7 +23,7 @@ import { PRACTICE_CATEGORIES, PRACTICE_LIST } from '../data/practiceData';
 import { sanitizeHistoryMap } from '../utils/exerciseStorage';
 
 export default function Practice() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   // Category matching Tab Từ vựng: 'ielts' | 'school' | 'cefr' | null
   // Default to null so user only sees category options initially
@@ -93,6 +92,13 @@ export default function Practice() {
   const filteredPractice = useMemo(() => {
     return PRACTICE_LIST.filter(item => {
       // 1. Search query check
+      const matchesSkillFilter = (itemSkill, skillsArr) => {
+        if (activeSkill === 'all') return true;
+        const target = activeSkill.toLowerCase();
+        if (Array.isArray(skillsArr) && skillsArr.some(s => s.toLowerCase() === target)) return true;
+        return itemSkill.toLowerCase() === target || itemSkill.toLowerCase().includes(target);
+      };
+
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesSearch = 
@@ -103,7 +109,7 @@ export default function Practice() {
 
         if (activeCategory && item.category !== activeCategory) return false;
         if (activeLevel && activeLevel !== 'all' && item.levelId !== activeLevel) return false;
-        if (activeSkill !== 'all' && item.skill.toLowerCase() !== activeSkill.toLowerCase()) return false;
+        if (!matchesSkillFilter(item.skill, item.skills)) return false;
         return true;
       }
 
@@ -112,13 +118,17 @@ export default function Practice() {
 
       const matchesCategory = item.category === activeCategory;
       const matchesLevel = activeLevel === 'all' || item.levelId === activeLevel;
-      const matchesSkill = activeSkill === 'all' || item.skill.toLowerCase() === activeSkill.toLowerCase();
+      const matchesSkill = matchesSkillFilter(item.skill, item.skills);
       return matchesCategory && matchesLevel && matchesSkill;
     });
   }, [activeCategory, activeLevel, activeSkill, searchQuery]);
 
   const getSkillIcon = (skill) => {
-    switch (skill.toLowerCase()) {
+    const lower = (skill || '').toLowerCase();
+    if (lower.includes('•')) {
+      return <Layers size={15} className="text-indigo-600" />;
+    }
+    switch (lower) {
       case 'listening':
         return <Headphones size={15} className="text-blue-600" />;
       case 'reading':
@@ -131,7 +141,11 @@ export default function Practice() {
   };
 
   const getSkillBadgeColor = (skill) => {
-    switch (skill.toLowerCase()) {
+    const lower = (skill || '').toLowerCase();
+    if (lower.includes('•')) {
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+    }
+    switch (lower) {
       case 'listening':
         return 'bg-blue-50 text-blue-700 border-blue-200';
       case 'reading':
@@ -359,7 +373,12 @@ export default function Practice() {
                   { id: 'all', label: 'Tất cả kỹ năng' },
                   { id: 'reading', label: 'Reading (Đọc hiểu)' },
                   { id: 'listening', label: 'Listening (Nghe hiểu)' },
-                  ...(activeCategory === 'ielts' ? [{ id: 'speaking', label: 'Speaking (Luyện nói AI)' }] : [])
+                  ...(activeCategory === 'ielts'
+                    ? [
+                        { id: 'writing', label: 'Writing (Viết)' },
+                        { id: 'speaking', label: 'Speaking (Luyện nói AI)' }
+                      ]
+                    : [])
                 ].map(skill => (
                   <button
                     key={skill.id}
@@ -442,7 +461,7 @@ export default function Practice() {
                         </div>
                         <div className="flex items-center gap-1.5">
                           <FileText size={13} className="text-gray-400" />
-                          <span>{item.totalQuestions} câu hỏi</span>
+                          <span>{item.questionsLabel || `${item.totalQuestions} câu hỏi`}</span>
                         </div>
                         <div className="flex items-center gap-1.5 col-span-2 text-primary font-bold">
                           <Laptop size={13} />
@@ -454,7 +473,10 @@ export default function Practice() {
                       {isCompleted && (
                         <div className="flex items-center gap-2 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs font-bold mb-3">
                           <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-                          <span>Đã làm: {history.score}/{history.total} câu ({Math.round((history.score / history.total) * 100)}%)</span>
+                          <span>
+                            Đã làm: {history.score}/{history.total} câu ({Math.round((history.score / history.total) * 100)}%)
+                            {history.hasWriting ? ` • Writing (${history.writingWordCount || 0} từ)` : ''}
+                          </span>
                         </div>
                       )}
                     </div>

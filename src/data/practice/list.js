@@ -175,6 +175,29 @@ export const PRACTICE_LIST = [
 
   // ==================== IELTS PRE ====================
   {
+    id: 'pre-ielts-test-1',
+    category: 'ielts',
+    levelId: 'pre-ielts',
+    levelLabel: 'Pre IELTS',
+    session: 'Test Lần 1 (3 Kỹ năng)',
+    skill: 'Listening • Reading • Writing',
+    skills: ['Listening', 'Reading', 'Writing'],
+    title: 'DE - IELTS PRE - TEST #1 (Listening • Reading • Writing)',
+    description: 'Bài kiểm tra tổng hợp 3 kỹ năng liên hoàn theo thứ tự: Listening (20 câu — Accommodation Form & Guide for Peak District), Reading (13 câu — The Impact of the Potato) và Writing Task 1 (Science Park 2008 & Today). Nộp bài và xem kết quả tổng hợp ở màn hình cuối phần Writing.',
+    totalQuestions: 33,
+    questionsLabel: '33 câu + 1 Writing',
+    duration: '60 - 75 phút',
+    status: 'open',
+    dueDate: 'Làm lần lượt Listening → Reading → Writing',
+    exercisesCount: 3,
+    passagesCount: 3,
+    audioTracksCount: 2,
+    tag: 'Pre-IELTS Band 4.0 - 5.5',
+    isCombinedTest: true,
+    layout: 'combined-test',
+    isFeatured: true
+  },
+  {
     id: 'pre-ielts-extra-session-2',
     category: 'ielts',
     levelId: 'pre-ielts',

@@ -8,6 +8,7 @@ export { INTERMEDIATE_READING_8_PRACTICE_DETAIL } from './details/intermediate-r
 export { REVISION_MIDTERM_1_ENGLISH_12_PRACTICE_DETAIL } from './details/revision-midterm-1-english-12.js';
 export { IELTS_ADVANCED_READING_SUPPLEMENTARY_PRACTICE_DETAIL } from './details/ielts-advanced-reading-supplementary.js';
 export { REVISION_MIDTERM_1_ENGLISH_10_PRACTICE_DETAIL } from './details/revision-midterm-1-english-10.js';
+export { PRE_IELTS_TEST_1_PRACTICE_DETAIL } from './details/pre-ielts-test-1.js';
 export { PRE_IELTS_EXTRA_SESSION_1_PRACTICE_DETAIL } from './details/pre-ielts-extra-session-1.js';
 export { PRE_IELTS_READING_3_PRACTICE_DETAIL } from './details/pre-ielts-reading-3.js';
 export { PRE_IELTS_READING_2_PRACTICE_DETAIL } from './details/pre-ielts-reading-2.js';
