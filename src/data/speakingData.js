@@ -213,6 +213,65 @@ export const SPEAKING_TOPICS = [
     ]
   },
   {
+    id: 'speaking-practice-pre-ielts-3',
+    title: 'Speaking 3: Education, Employment & Feelings (Part 1)',
+    session: 'Pre-IELTS - Buổi 03',
+    levelId: 'pre-ielts',
+    category: 'ielts',
+    duration: '10 - 15 phút',
+    part: 'Part 1',
+    instantEvaluationPerQuestion: true,
+    description: 'Bài tập về nhà IELTS Speaking Part 1 chủ đề Education, Employment & Feelings gồm 5 câu hỏi: luyện tập sử dụng tính từ miêu tả trải nghiệm (-ing/-ed), từ vựng về các khóa học ngắn hạn và nghề nghiệp mơ ước.',
+    targetBand: 'Band 4.0 - 5.5',
+    questions: [
+      {
+        id: 'pre-sp3-q1',
+        number: 1,
+        part: 'Part 1',
+        prompt: 'Which part of your studies or work do you find the most interesting? Why?',
+        hintVi: 'Sử dụng các tính từ miêu tả trải nghiệm (interesting, fascinating, great) để giải thích phần bạn thấy hứng thú nhất trong việc học hoặc công việc.',
+        recommendedDuration: 30,
+        vocabKeywords: ['interesting', 'fascinating', 'great', 'hands-on experience', 'practical skills']
+      },
+      {
+        id: 'pre-sp3-q2',
+        number: 2,
+        part: 'Part 1',
+        prompt: 'What is the most challenging subject or task you have to do at school or work?',
+        hintVi: 'Kết hợp nêu cảm xúc cá nhân (tired, amazed) và lý do vì sao môn học hoặc nhiệm vụ đó lại thử thách với bạn.',
+        recommendedDuration: 30,
+        vocabKeywords: ['challenging', 'tired', 'amazed', 'demanding', 'overcome difficulties']
+      },
+      {
+        id: 'pre-sp3-q3',
+        number: 3,
+        part: 'Part 1',
+        prompt: 'Do you ever feel bored during your classes or at work? What do you usually do then?',
+        hintVi: 'Chú ý phân biệt cặp tính từ bored (cảm xúc của bản thân) / boring (tính chất của bài học/công việc) và cụm not very exciting, sau đó nêu cách bạn lấy lại sự tập trung.',
+        recommendedDuration: 35,
+        vocabKeywords: ['bored', 'boring', 'not very exciting', 'lose focus', 'take a short break']
+      },
+      {
+        id: 'pre-sp3-q4',
+        number: 4,
+        part: 'Part 1',
+        prompt: 'If you could take a short course this month, what would you choose to study? Why?',
+        hintVi: 'Vận dụng từ vựng về các khóa học ngắn hạn (computing, food technology, fitness training, textiles...) và nêu lợi ích thiết thực của khóa học đó.',
+        recommendedDuration: 35,
+        vocabKeywords: ['computing', 'food technology', 'fitness training', 'textiles', 'short course']
+      },
+      {
+        id: 'pre-sp3-q5',
+        number: 5,
+        part: 'Part 1',
+        prompt: 'What kind of job do you think would be really thrilling to try in the future?',
+        hintVi: 'Vận dụng từ vựng nghề nghiệp (architect, graphic designer, chef, badminton coach, web designer...) và giải thích lý do công việc đó mang lại cảm giác hào hứng.',
+        recommendedDuration: 35,
+        vocabKeywords: ['thrilling', 'architect', 'graphic designer', 'chef', 'badminton coach', 'web designer']
+      }
+    ]
+  },
+  {
     id: 'pre-ielts-extra-session-2',
     title: 'Extra Session 2: Speaking Part 1 (Family, Hometown & Work/Studies)',
     session: 'Pre-IELTS - Extra Session 2',
