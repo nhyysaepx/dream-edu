@@ -77,6 +77,23 @@ export const HOMEWORK_LIST = [
     vocabLabel: 'Học 30 từ vựng Listening 2'
   },
   {
+    id: 'pre-ielts-listening-3',
+    levelId: 'pre-ielts',
+    levelLabel: 'Pre IELTS',
+    session: 'Buổi 3',
+    skill: 'Listening',
+    title: 'Listening 3: Group Presentations (Section 3)',
+    description: 'Luyện tập nghe thảo luận nhóm học thuật (IELTS Section 3) qua 7 bài nghe (Tracks 21–27, 22 câu hỏi): nhận diện ý kiến từng người nói, Note Completion, Diagram Labelling, Choose TWO và Exam Practice.',
+    totalQuestions: 22,
+    duration: '40 - 50 phút',
+    status: 'open',
+    dueDate: 'Không giới hạn thời gian',
+    exercisesCount: 7,
+    audioTracksCount: 7,
+    tag: 'Pre-Intermediate 4.0 - 5.0',
+    isFeatured: true
+  },
+  {
     id: 'pre-ielts-reading-3',
     levelId: 'pre-ielts',
     levelLabel: 'Pre IELTS',

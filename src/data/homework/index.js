@@ -6,6 +6,7 @@ export { HOMEWORK_LIST } from './list.js';
 
 export { PRE_IELTS_LISTENING_1_DETAIL } from './details/pre-ielts-listening-1.js';
 export { PRE_IELTS_LISTENING_2_DETAIL } from './details/pre-ielts-listening-2.js';
+export { PRE_IELTS_LISTENING_3_DETAIL } from './details/pre-ielts-listening-3.js';
 export { PRE_IELTS_READING_1_DETAIL } from './details/pre-ielts-reading-1.js';
 export { PRE_IELTS_READING_2_DETAIL } from './details/pre-ielts-reading-2.js';
 export { PRE_IELTS_READING_3_DETAIL } from './details/pre-ielts-reading-3.js';
