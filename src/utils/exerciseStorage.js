@@ -4,6 +4,7 @@
 
 export const LEGACY_REPLACED_KEYS = new Set([
   'dream_hw_intermediate-reading-8',
+  'dream_hw_pre-ielts-reading-1',
   'dream_hw_pre-ielts-reading-3',
   'dream_practice_intermediate-reading-8',
   'dream_practice_pre-ielts-reading-3',
