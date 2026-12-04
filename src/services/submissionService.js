@@ -1,5 +1,3 @@
-import { supabase, isSupabaseConfigured, ensureStudentSession } from '../lib/supabaseClient';
-
 // Google Apps Script Web App URL provided by user
 export const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyklW07HibT6f4nXRIcZV7aYLacXEFH7Je-hdWAtolvVPx5hEnkXYdy57wRhUnusv1vrA/exec";
 
@@ -77,153 +75,31 @@ function logLocalSubmission(record) {
 }
 
 /**
- * Mirror non-live submission safely to Supabase submissions table
- */
-async function mirrorSubmissionToSupabase({
-  source = 'homework',
-  moduleId,
-  studentName,
-  studentEmail = null,
-  className = null,
-  score = 0,
-  totalQuestions = 0,
-  durationSeconds = 0,
-  answersPayload = {},
-  speakingEvaluation = null,
-}) {
-  if (!isSupabaseConfigured || !supabase || !moduleId) return null;
-  try {
-    const user = await ensureStudentSession();
-    if (!user) return null;
-
-    const { data, error } = await supabase
-      .from('submissions')
-      .insert({
-        student_user_id: user.id,
-        source,
-        session_id: null,
-        module_id: moduleId,
-        student_name: studentName,
-        student_email: studentEmail,
-        class_name: className,
-        score,
-        total_questions: totalQuestions,
-        duration_seconds: Math.max(0, Math.round(Number(durationSeconds) || 0)),
-        answers_payload: answersPayload,
-        speaking_evaluation: speakingEvaluation,
-      })
-      .select('id')
-      .maybeSingle();
-
-    if (error) {
-      console.warn('Supabase submission mirror notice:', error.message);
-      return null;
-    }
-    return data;
-  } catch (err) {
-    console.warn('Supabase submission mirror warning:', err);
-    return null;
-  }
-}
-
-/**
- * Submit Live Session exercise securely via Edge Function grade-and-submit
- */
-export async function submitLiveSessionResult({
-  sessionId,
-  moduleId,
-  studentName,
-  studentEmail = null,
-  className = null,
-  durationSeconds = 0,
-  answersPayload = {},
-}) {
-  if (!isSupabaseConfigured || !supabase) {
-    throw new Error('Supabase chưa được cấu hình.');
-  }
-
-  const user = await ensureStudentSession();
-  if (!user) {
-    throw new Error('Không thể khởi tạo phiên học sinh ẩn danh (Anonymous Auth).');
-  }
-
-  const { data, error } = await supabase.functions.invoke('grade-and-submit', {
-    body: {
-      source: 'live_session',
-      session_id: sessionId,
-      module_id: moduleId,
-      student_name: studentName,
-      student_email: studentEmail,
-      class_name: className,
-      duration_seconds: durationSeconds,
-      answers_payload: answersPayload,
-    },
-  });
-
-  if (error) {
-    throw new Error(error.message || 'Lỗi khi nộp bài lên hệ thống.');
-  }
-  if (data?.error) {
-    throw new Error(data.error);
-  }
-
-  return data;
-}
-
-/**
- * Trigger 1-Click Homework Reminder Emails securely via Supabase Edge Function (Teacher JWT verified)
- */
-export async function sendHomeworkReminders(reminders) {
-  if (!isSupabaseConfigured || !supabase) {
-    throw new Error('Supabase chưa được cấu hình.');
-  }
-
-  const { data, error } = await supabase.functions.invoke('send-hw-reminders', {
-    body: { reminders },
-  });
-
-  if (error) {
-    throw new Error(error.message || 'Không thể gửi email nhắc nhở qua máy chủ.');
-  }
-  if (data?.error) {
-    throw new Error(data.error);
-  }
-  return data;
-}
-
-/**
  * Submit Homework or Practice result
  */
 export async function submitHomeworkOrPracticeResult({
   studentName,
   className,
-  studentEmail = '',
-  moduleId = '',
   testTitle,
   score,
   total,
   percentage,
   duration,
   wrongAnswers = '',
-  answersPayload = {},
   writingText = '',
   type = 'Homework' // 'Homework' | 'Practice'
 }) {
   const formattedTime = getFormattedCurrentTime();
   const safePercentage = percentage !== undefined ? percentage : (total > 0 ? Math.round((score / total) * 100) : 0);
   const formattedDuration = typeof duration === 'number' ? formatDuration(duration) : (duration || 'N/A');
-  const numericDuration = typeof duration === 'number' ? duration : 0;
   const safeWrongAnswers = Array.isArray(wrongAnswers) ? wrongAnswers.join('; ') : (wrongAnswers || 'Không có (Đúng 100%)');
 
-  const cleanName = (studentName || '').trim() || 'Học sinh chưa đặt tên';
-  const cleanClass = (className || '').trim();
-
   const payload = {
-    type: type,
-    studentName: cleanName,
-    className: cleanClass,
+    type: type, // 'Homework' | 'Practice'
+    studentName: (studentName || '').trim() || 'Học sinh chưa đặt tên',
+    className: (className || '').trim(), // e.g. PRE-001, BE-002, INT-01
     phone: '',
-    email: studentEmail || '',
+    email: '',
     testTitle: testTitle || `${type} Bài tập`,
     score: score || 0,
     total: total || 0,
@@ -237,26 +113,7 @@ export async function submitHomeworkOrPracticeResult({
   // Log locally
   logLocalSubmission(payload);
 
-  // Mirror to Supabase submissions if moduleId is provided
-  const canonicalModuleId = moduleId
-    ? (moduleId.includes(':') ? moduleId : `${type === 'Practice' ? 'practice' : 'homework'}:${moduleId}`)
-    : '';
-
-  if (canonicalModuleId) {
-    mirrorSubmissionToSupabase({
-      source: type === 'Practice' ? 'self_practice' : 'homework',
-      moduleId: canonicalModuleId,
-      studentName: cleanName,
-      studentEmail: studentEmail || null,
-      className: cleanClass || null,
-      score: score || 0,
-      totalQuestions: total || 0,
-      durationSeconds: numericDuration,
-      answersPayload: answersPayload || { wrongAnswers: safeWrongAnswers },
-    });
-  }
-
-  // Gửi trực tiếp đến Google Apps Script Webhook (Ghi Sheets + Email giáo viên)
+  // Gửi trực tiếp đến Google Apps Script Webhook (Ghi Sheets + Gửi 1 email duy nhất từ tài khoản của bạn)
   const result = await sendToAppsScript(payload);
   return result;
 }
@@ -267,7 +124,6 @@ export async function submitHomeworkOrPracticeResult({
 export async function submitVocabTestResult({
   studentName,
   className,
-  moduleId = '',
   testTitle,
   score,
   total,
@@ -278,7 +134,6 @@ export async function submitVocabTestResult({
   return submitHomeworkOrPracticeResult({
     studentName,
     className,
-    moduleId: moduleId ? (moduleId.includes(':') ? moduleId : `vocab:${moduleId}`) : '',
     testTitle: testTitle || 'Kiểm tra Từ vựng',
     score,
     total,
@@ -296,20 +151,17 @@ export async function submitTestPlatformResult({
   studentName = '',
   phone = '',
   email = '',
-  moduleId = '',
   testTitle,
   score,
   total,
   percentage,
   ieltsBand,
   duration,
-  wrongAnswers = '',
-  answersPayload = {}
+  wrongAnswers = ''
 }) {
   const formattedTime = getFormattedCurrentTime();
   const safePercentage = percentage !== undefined ? percentage : (total > 0 ? Math.round((score / total) * 100) : 0);
   const formattedDuration = typeof duration === 'number' ? formatDuration(duration) : (duration || 'N/A');
-  const numericDuration = typeof duration === 'number' ? duration : 0;
   const safeWrongAnswers = Array.isArray(wrongAnswers) ? wrongAnswers.join('; ') : (wrongAnswers || 'Không có (Đúng 100%)');
   const safeBand = ieltsBand ? `Band ${ieltsBand}` : 'N/A';
 
@@ -320,7 +172,7 @@ export async function submitTestPlatformResult({
   const payload = {
     type: 'Test Platform',
     studentName: cleanName || 'Thí sinh tự do (Ẩn danh)',
-    className: '',
+    className: '', // Left blank so Google Sheet column 'Lớp' remains clean for actual classes
     phone: cleanPhone,
     email: cleanEmail,
     testTitle: testTitle || 'IELTS Mock Test',
@@ -333,22 +185,10 @@ export async function submitTestPlatformResult({
     submittedAt: formattedTime
   };
 
+  // Log locally
   logLocalSubmission(payload);
 
-  if (moduleId) {
-    const canonicalModuleId = moduleId.includes(':') ? moduleId : `exam:${moduleId}`;
-    mirrorSubmissionToSupabase({
-      source: 'self_practice',
-      moduleId: canonicalModuleId,
-      studentName: cleanName || 'Thí sinh tự do (Ẩn danh)',
-      studentEmail: cleanEmail || null,
-      score: score || 0,
-      totalQuestions: total || 0,
-      durationSeconds: numericDuration,
-      answersPayload,
-    });
-  }
-
+  // Gửi trực tiếp đến Google Apps Script Webhook (Ghi Sheets + Gửi 1 email duy nhất từ tài khoản của bạn)
   const result = await sendToAppsScript(payload);
   return result;
 }
@@ -360,7 +200,6 @@ export async function submitTestPlatformResult({
 export async function submitSpeakingResult({
   studentName = '',
   className = '',
-  moduleId = '',
   sessionName = '',
   testTitle = '',
   overallBand = 0,
@@ -393,26 +232,14 @@ export async function submitSpeakingResult({
     submittedAt: formattedTime
   };
 
+  // Log locally for student history
   logLocalSubmission({
     ...payload,
+    // Do not store base64 locally to avoid localStorage quota overflow
     audioBase64: audioBase64 ? '(audio stored in Google Drive)' : null
   });
 
-  if (moduleId) {
-    const canonicalModuleId = moduleId.includes(':') ? moduleId : `speaking:${moduleId}`;
-    mirrorSubmissionToSupabase({
-      source: 'homework',
-      moduleId: canonicalModuleId,
-      studentName: payload.studentName,
-      className: payload.className || null,
-      score: overallBand || 0,
-      totalQuestions: 9,
-      durationSeconds: 0,
-      answersPayload: { transcript },
-      speakingEvaluation: { overallBand, criteria, azureMetrics, teacherSummary, keyErrors },
-    });
-  }
-
+  // Gửi đến Google Apps Script Webhook
   const result = await sendToAppsScript(payload);
   return result;
 }

@@ -38,7 +38,7 @@ import StudentRequiredModal from '../StudentRequiredModal';
 import StudentBadge from '../StudentBadge';
 import { getStoredStudent } from '../../utils/studentStorage';
 import { submitHomeworkOrPracticeResult } from '../../services/submissionService';
-import { checkIeltsShortAnswer } from '../../utils/grading';
+import { checkShortAnswer as checkIeltsShortAnswer } from './ReadingHomeworkView';
 import { playCorrectSound, playWrongSound, triggerCelebration } from '../../utils/speechUtils';
 import {
   computeExerciseContentVersion,

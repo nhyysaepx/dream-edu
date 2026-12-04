@@ -51,11 +51,7 @@ export function getExerciseStructure(exercise) {
   let totalQuestions = 0;
 
   if (!exercise || typeof exercise !== 'object') {
-    if (exercise.writingTask?.id) {
-    validQuestionIds.add(exercise.writingTask.id);
-  }
-
-  return { totalQuestions, validQuestionIds, groupQuestionMap, passageIds };
+    return { totalQuestions, validQuestionIds, groupQuestionMap, passageIds };
   }
 
   if (Array.isArray(exercise.passages) && exercise.passages.length > 0) {
