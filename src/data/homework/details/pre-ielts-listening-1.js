@@ -6,6 +6,8 @@ export const PRE_IELTS_LISTENING_1_DETAIL = {
   title: 'Listening 1: Friends Abroad (Names & Numbers)',
   level: 'Pre IELTS',
   session: 'Buổi 1 - Pre-IELTS Listening (Unit 1: Friends Abroad)',
+  vocabId: 'pre-ielts-listening-1',
+  vocabLabel: 'Học 30 từ vựng Listening 1',
   description: 'Hoàn thành các bài tập nghe về chủ đề tên người, địa chỉ, số điện thoại, giờ bay và đặt phòng khách sạn. Hãy đeo tai nghe và nghe kỹ phát âm trọng âm từ.',
   exercises: [
     {

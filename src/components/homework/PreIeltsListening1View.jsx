@@ -10,7 +10,8 @@ import {
   Send,
   Sparkles,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  BookOpen
 } from 'lucide-react';
 import AudioPlayer from '../AudioPlayer';
 import StudentRequiredModal from '../StudentRequiredModal';
@@ -335,6 +336,18 @@ export default function PreIeltsListening1View({
 
             <div className="flex items-center gap-2">
               <StudentBadge student={student} onEdit={() => setShowStudentModal(true)} />
+
+              {homework.vocabId && (
+                <Link
+                  to={`/vocab/${homework.vocabId}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold border border-amber-300 transition-colors shadow-2xs"
+                  title="Mở bộ từ vựng trọng tâm bài học"
+                >
+                  <BookOpen size={14} className="text-amber-700" />
+                  <span className="hidden sm:inline">{homework.vocabLabel || 'Học từ vựng'}</span>
+                  <span className="sm:hidden">Từ vựng</span>
+                </Link>
+              )}
 
               <div className="text-right hidden sm:block">
                 <span className="text-xs text-gray-500 block">Tiến độ điền:</span>

@@ -14,7 +14,10 @@ export const HOMEWORK_LIST = [
     exercisesCount: 7,
     audioTracksCount: 9,
     tag: 'Pre-Intermediate A2+',
-    isFeatured: true
+    isFeatured: true,
+    vocabId: 'pre-ielts-listening-1',
+    vocabCount: 30,
+    vocabLabel: 'Học 30 từ vựng Listening 1'
   },
   {
     id: 'pre-ielts-reading-1',

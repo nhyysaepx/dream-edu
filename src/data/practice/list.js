@@ -291,7 +291,10 @@ export const PRACTICE_LIST = [
     dueDate: 'Luyện tập trực tiếp trên lớp',
     exercisesCount: 7,
     audioTracksCount: 9,
-    tag: 'Pre-Intermediate A2+'
+    tag: 'Pre-Intermediate A2+',
+    vocabId: 'pre-ielts-listening-1',
+    vocabCount: 30,
+    vocabLabel: 'Học 30 từ vựng Listening 1'
   },
 
   // ===========================================================================
