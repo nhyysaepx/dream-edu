@@ -277,6 +277,26 @@ export const HOMEWORK_LIST = [
     isFeatured: true
   },
   {
+    id: 'hw-speaking-pre-ielts-1',
+    levelId: 'pre-ielts',
+    levelLabel: 'Pre IELTS',
+    session: 'Buổi 1',
+    skill: 'Speaking',
+    title: 'Speaking 1: Relationships & Family (Part 1)',
+    description: 'Bài tập về nhà Speaking Part 1 chủ đề Relationships & Family gồm 5 câu hỏi: luyện tập cụm tính từ – danh từ miêu tả gia đình, trạng từ tần suất, hoạt động gia đình và cách mở rộng câu trả lời. Hệ thống chấm phát âm Azure Speech và nhận xét AI ngay sau mỗi câu.',
+    totalQuestions: 5,
+    duration: '10 - 15 phút',
+    status: 'open',
+    dueDate: 'Nộp trước buổi học kế tiếp',
+    exercisesCount: 5,
+    audioTracksCount: 0,
+    tag: 'Speaking HW (Band 4.0 - 5.0)',
+    isSpeaking: true,
+    speakingTopicId: 'speaking-practice-pre-ielts-1',
+    instantEvaluationPerQuestion: true,
+    isFeatured: true
+  },
+  {
     id: 'hw-speaking-pre-ielts-3',
     levelId: 'pre-ielts',
     levelLabel: 'Pre IELTS',

@@ -213,6 +213,65 @@ export const SPEAKING_TOPICS = [
     ]
   },
   {
+    id: 'speaking-practice-pre-ielts-1',
+    title: 'Speaking 1: Relationships & Family (Part 1)',
+    session: 'Pre-IELTS - Buổi 01',
+    levelId: 'pre-ielts',
+    category: 'ielts',
+    duration: '10 - 15 phút',
+    part: 'Part 1',
+    instantEvaluationPerQuestion: true,
+    description: 'Bài tập về nhà IELTS Speaking Part 1 chủ đề Relationships & Family gồm 5 câu hỏi: luyện tập cụm tính từ – danh từ miêu tả gia đình, trạng từ tần suất, từ vựng hoạt động gia đình và cách mở rộng câu trả lời với lý do.',
+    targetBand: 'Band 4.0 - 5.5',
+    questions: [
+      {
+        id: 'pre-sp1-q1',
+        number: 1,
+        part: 'Part 1',
+        prompt: 'How would you describe your family?',
+        hintVi: 'Sử dụng các cụm tính từ – danh từ (a small / large / close / happy / typical family) và giới thiệu ngắn gọn các thành viên (father, mother, brother, sister, grandparents).',
+        recommendedDuration: 30,
+        vocabKeywords: ['a small family', 'a close family', 'a happy family', 'typical family', 'grandparents']
+      },
+      {
+        id: 'pre-sp1-q2',
+        number: 2,
+        part: 'Part 1',
+        prompt: 'How often do you eat out or go to the cinema with your family?',
+        hintVi: 'Vận dụng trạng từ tần suất (never, rarely, sometimes, often, usually, always) kèm thời điểm cụ thể (at weekends, once a month...).',
+        recommendedDuration: 30,
+        vocabKeywords: ['rarely', 'sometimes', 'usually', 'at weekends', 'once a month']
+      },
+      {
+        id: 'pre-sp1-q3',
+        number: 3,
+        part: 'Part 1',
+        prompt: 'Which activity do you and your family enjoy doing together the most? Why?',
+        hintVi: 'Sử dụng từ vựng về các hoạt động gia đình (go on a picnic, play board games, bake together, go hiking, go bowling, visit a museum, go swimming...) và nêu lý do.',
+        recommendedDuration: 35,
+        vocabKeywords: ['go on a picnic', 'play board games', 'bake together', 'go hiking', 'go bowling', 'visit a museum']
+      },
+      {
+        id: 'pre-sp1-q4',
+        number: 4,
+        part: 'Part 1',
+        prompt: 'Who in your family do you spend the most time with?',
+        hintVi: 'Nêu rõ thành viên trong gia đình và mở rộng ý bằng các chi tiết bổ sung về những việc cả hai thường làm cùng nhau.',
+        recommendedDuration: 35,
+        vocabKeywords: ['spend time with', 'get along well', 'share interests', 'have a lot in common', 'confide in']
+      },
+      {
+        id: 'pre-sp1-q5',
+        number: 5,
+        part: 'Part 1',
+        prompt: 'Do you prefer celebrating special occasions with a large family gathering or just a few close family members?',
+        hintVi: 'Mở rộng câu trả lời bằng cách đưa ra lý do (because...) hoặc kết hợp thông tin (but...).',
+        recommendedDuration: 35,
+        vocabKeywords: ['special occasions', 'family gathering', 'close family members', 'cozy atmosphere', 'quality time']
+      }
+    ]
+  },
+  {
     id: 'speaking-practice-pre-ielts-3',
     title: 'Speaking 3: Education, Employment & Feelings (Part 1)',
     session: 'Pre-IELTS - Buổi 03',
