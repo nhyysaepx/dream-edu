@@ -202,6 +202,23 @@ export const HOMEWORK_LIST = [
     vocabLabel: 'Học 36 từ vựng Reading 7'
   },
   {
+    id: 'intermediate-listening-7',
+    levelId: 'ielts-foundation',
+    levelLabel: 'IELTS Intermediate',
+    session: 'Buổi 7',
+    skill: 'Listening',
+    title: 'Listening 7: Science Festival & Arts Funding',
+    description: 'Trọn bộ 4 phần bài nghe Buổi 7 (20 câu hỏi): Exercise 1 (Audio 2.8 - Norchester Science Festival), Exercise 2 (Audio 2.9 - Festival Events Matching), Exercise 3a (Audio 2.14 - Arts Association Funding) và Exercise 3b (Audio 2.15 - Art and Society Reading List).',
+    totalQuestions: 20,
+    duration: '35 - 45 phút',
+    status: 'open',
+    dueDate: 'Không giới hạn thời gian',
+    exercisesCount: 4,
+    audioTracksCount: 4,
+    tag: 'Intermediate 5.5 - 6.5',
+    isFeatured: true
+  },
+  {
     id: 'intermediate-reading-8',
     levelId: 'ielts-foundation',
     levelLabel: 'IELTS Intermediate',

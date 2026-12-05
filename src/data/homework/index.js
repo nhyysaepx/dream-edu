@@ -32,5 +32,6 @@ export {
   INTERMEDIATE_READING_9_P1_DETAIL,
 } from './details/intermediate-reading-9.js';
 export { INTERMEDIATE_LISTENING_6_DETAIL } from './details/intermediate-listening-6.js';
+export { INTERMEDIATE_LISTENING_7_DETAIL } from './details/intermediate-listening-7.js';
 
 export { getHomeworkDetailById } from './getHomeworkDetailById.js';
