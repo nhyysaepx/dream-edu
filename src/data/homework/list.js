@@ -376,6 +376,26 @@ export const HOMEWORK_LIST = [
     isFeatured: true
   },
   {
+    id: 'hw-speaking-intermediate-7-education',
+    levelId: 'ielts-foundation',
+    levelLabel: 'IELTS Intermediate',
+    session: 'Buổi 7',
+    skill: 'Speaking',
+    title: 'Speaking 7: Education, Schools & Learning Pathways (Part 1 - 2 - 3)',
+    description: 'Bài tập về nhà IELTS Speaking 7 chủ đề Education & Schools gồm 3 phần (9 câu hỏi): Bài tập 1 (Part 1 - 4 câu về trường học & khóa học), Bài tập 2 (Part 2 Cue Card - Miêu tả trường học/nơi giáo dục ấn tượng) và Bài tập 3 (Part 3 - 4 câu thảo luận chuyên sâu). Chấm phát âm Azure Speech và nhận xét 4 tiêu chí IELTS ngay sau mỗi câu.',
+    totalQuestions: 9,
+    duration: '15 - 20 phút',
+    status: 'open',
+    dueDate: 'Nộp trước buổi học kế tiếp',
+    exercisesCount: 3,
+    audioTracksCount: 0,
+    tag: 'Speaking HW (Band 5.5 - 6.5)',
+    isSpeaking: true,
+    speakingTopicId: 'speaking-practice-intermediate-7-education',
+    instantEvaluationPerQuestion: true,
+    isFeatured: true
+  },
+  {
     id: 'hw-speaking-ielts-advanced',
     levelId: 'ielts-advanced',
     levelLabel: 'IELTS Advanced',

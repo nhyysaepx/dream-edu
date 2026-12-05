@@ -629,6 +629,137 @@ export const SPEAKING_TOPICS = [
     ]
   },
   {
+    id: 'speaking-practice-intermediate-7-education',
+    title: 'Speaking 7: Education, Schools & Learning Pathways (Part 1 - 2 - 3)',
+    session: 'IELTS Intermediate - Buổi 07',
+    levelId: 'ielts-foundation',
+    category: 'ielts',
+    duration: '15 - 20 phút',
+    part: 'Part 1 - 2 - 3',
+    instantEvaluationPerQuestion: true,
+    description: 'Bài tập về nhà IELTS Speaking 7 chủ đề Education & Schools gồm 3 phần (9 câu hỏi): Bài tập 1 (Part 1 - 4 câu hỏi về trường học & khóa học), Bài tập 2 (Part 2 Cue Card - Miêu tả trường học/nơi giáo dục ấn tượng) và Bài tập 3 (Part 3 - 4 câu hỏi thảo luận về con đường học vấn, tính tự lập & cải thiện giáo dục).',
+    targetBand: 'Band 5.5 - 6.5+',
+    questions: [
+      {
+        id: 'int-sp7-q1',
+        number: 1,
+        part: 'Part 1',
+        topicId: 'part-1',
+        topicTitle: 'Bài tập 1: Speaking Part 1',
+        prompt: 'What kind of school are you currently attending, and what is the atmosphere like there?',
+        recommendedDuration: 35,
+        hintVi: 'Nêu rõ loại hình trường đang học (high school, university, college) và miêu tả bầu không khí (academic, competitive, supportive, vibrant) kèm một ví dụ ngắn về thầy cô hoặc bạn bè.',
+        vocabKeywords: ['currently attending', 'academic atmosphere', 'supportive environment', 'vibrant campus', 'extracurricular activities']
+      },
+      {
+        id: 'int-sp7-q2',
+        number: 2,
+        part: 'Part 1',
+        topicId: 'part-1',
+        topicTitle: 'Bài tập 1: Speaking Part 1',
+        prompt: 'Is there a specific area at your school (like the library or schoolyard) that you find peaceful or lively?',
+        recommendedDuration: 35,
+        hintVi: 'Chọn một khu vực cụ thể (library, schoolyard, rooftop garden, canteen), nêu tính chất (peaceful/tranquil hay lively/bustling) và giải thích bạn thường làm gì ở đó.',
+        vocabKeywords: ['tranquil', 'bustling', 'study nook', 'unwind', 'hub of activity']
+      },
+      {
+        id: 'int-sp7-q3',
+        number: 3,
+        part: 'Part 1',
+        topicId: 'part-1',
+        topicTitle: 'Bài tập 1: Speaking Part 1',
+        prompt: 'Would you prefer to take a traditional university degree or a vocational course after high school? Why?',
+        recommendedDuration: 40,
+        hintVi: 'Đưa ra lựa chọn rõ ràng (traditional university degree hoặc vocational course) và giải thích lý do dựa trên mục tiêu nghề nghiệp, kiến thức học thuật (academic theory) hay kỹ năng thực hành (hands-on skills).',
+        vocabKeywords: ['university degree', 'vocational course', 'hands-on experience', 'career prospects', 'academic background']
+      },
+      {
+        id: 'int-sp7-q4',
+        number: 4,
+        part: 'Part 1',
+        topicId: 'part-1',
+        topicTitle: 'Bài tập 1: Speaking Part 1',
+        prompt: 'Do you think adult education courses (like evening classes in photography or languages) are popular in your hometown?',
+        recommendedDuration: 35,
+        hintVi: 'Trả lời có/không hoặc mức độ phổ biến, nêu ví dụ lớp học buổi tối (evening classes in languages, photography, coding) và lý do người đi làm tham gia (upskilling, personal interest, lifelong learning).',
+        vocabKeywords: ['adult education', 'evening classes', 'lifelong learning', 'upskilling', 'personal enrichment']
+      },
+      {
+        id: 'int-sp7-q5',
+        number: 5,
+        part: 'Part 2',
+        topicId: 'part-2',
+        topicTitle: 'Bài tập 2: Speaking Part 2',
+        prompt: 'Describe a school, university, or educational place that left a strong impression on you.',
+        recommendedDuration: 120,
+        prepTimeSeconds: 60,
+        speakTimeSeconds: 120,
+        bulletPoints: [
+          'where it is located',
+          'when you first knew about or visited it',
+          'what the scenery and atmosphere are like',
+          'and explain why you find this place unforgettable.'
+        ],
+        cueCard: {
+          prompt: 'Describe a school, university, or educational place that left a strong impression on you.',
+          bulletPoints: [
+            'where it is located',
+            'when you first knew about or visited it',
+            'what the scenery and atmosphere are like',
+            'and explain why you find this place unforgettable.'
+          ],
+          tipsVi: '1 phút chuẩn bị – 2 phút nói. Introduction: "When it comes to an impressive educational place, the first destination that springs to my mind is..." • Memory & Location: "If my memory serves me right, I first knew this place... This place is located in..." • Scenery/Atmosphere: picturesque, modern, historic, magnificent, vibrant, overwhelming • Reasons: "There are many reasons why I love this place. The first reason is... Another reason is... On top of that..." • Conclusion: "To wrap up my story, ... is one of the most unforgettable places I know. I hope..."'
+        },
+        hintVi: 'Bám sát 5 bước: (1) Introduction ("When it comes to an impressive educational place, the first destination that springs to my mind is..."); (2) Memory & Location ("If my memory serves me right, I first knew this place... This place is located in..."); (3) Scenery/Atmosphere: chọn 2–3 tính từ (picturesque, modern, historic, magnificent, vibrant, overwhelming); (4) Reasons ("There are many reasons why I love this place. The first reason is... Another reason is... On top of that..."); (5) Conclusion ("To wrap up my story, ... is one of the most unforgettable places I know. I hope...").',
+        vocabKeywords: ['springs to my mind', 'picturesque', 'historic', 'magnificent', 'vibrant', 'overwhelming', 'on top of that', 'unforgettable']
+      },
+      {
+        id: 'int-sp7-q6',
+        number: 6,
+        part: 'Part 3',
+        topicId: 'part-3',
+        topicTitle: 'Bài tập 3: Speaking Part 3',
+        prompt: 'Academic vs. Vocational Routes: In the UK, students after 16 can choose between academic routes (like Sixth Form and University) or vocational routes (like Further Education colleges and Apprenticeships). Why do many students still prefer university over apprenticeships?',
+        recommendedDuration: 50,
+        hintVi: 'Phân tích nguyên nhân & tác động. Cấu trúc gợi ý: "This is mainly because... / As a result,... / This can lead to...". Đề cập định kiến xã hội (social prestige), kỳ vọng phụ huynh, cơ hội việc làm lâu dài và thu nhập khởi điểm.',
+        vocabKeywords: ['academic route', 'vocational training', 'apprenticeship', 'social prestige', 'this is mainly because', 'as a result']
+      },
+      {
+        id: 'int-sp7-q7',
+        number: 7,
+        part: 'Part 3',
+        topicId: 'part-3',
+        topicTitle: 'Bài tập 3: Speaking Part 3',
+        prompt: 'Independence at University: University is often the first time students live far from home and become completely independent. What are the positive and negative effects of this change on young people?',
+        recommendedDuration: 50,
+        hintVi: 'Cân bằng hai mặt: Tích cực (kỹ năng quản lý tài chính, tự lập, trưởng thành, giải quyết vấn đề) và Tiêu cực (nhớ nhà - homesickness, cô đơn, áp lực chi tiêu, lối sống thiếu điều độ). Dùng cấu trúc nguyên nhân/kết quả: "This is mainly because... / As a result,... / This can lead to...".',
+        vocabKeywords: ['live independently', 'self-reliance', 'homesickness', 'financial management', 'this can lead to', 'maturity']
+      },
+      {
+        id: 'int-sp7-q8',
+        number: 8,
+        part: 'Part 3',
+        topicId: 'part-3',
+        topicTitle: 'Bài tập 3: Speaking Part 3',
+        prompt: 'Compulsory Subjects: Should Modern Foreign Languages be a compulsory subject from primary school? What would you recommend to make language learning less dull for young students?',
+        recommendedDuration: 50,
+        hintVi: 'Nêu quan điểm (Should/Should not) kèm lý do (giai đoạn vàng tiếp thu ngôn ngữ, hội nhập toàn cầu). Đưa ra đề xuất với cấu trúc: "I would strongly recommend that schools should... / It might be a good idea to..." (học qua trò chơi, bài hát, kể chuyện, giao tiếp thực tế).',
+        vocabKeywords: ['compulsory subject', 'cognitive development', 'gamification', 'interactive activities', 'I would strongly recommend that', 'it might be a good idea to']
+      },
+      {
+        id: 'int-sp7-q9',
+        number: 9,
+        part: 'Part 3',
+        topicId: 'part-3',
+        topicTitle: 'Bài tập 3: Speaking Part 3',
+        prompt: 'Improving Schools: If you could suggest one major change to improve the current education system or school facilities in Vietnam, what would you recommend and why?',
+        recommendedDuration: 50,
+        hintVi: 'Chọn 1 cải tiến trọng tâm (giảm tải lý thuyết - tăng thực hành, nâng cấp phòng lab/thư viện/cơ sở vật chất, hoặc đào tạo kỹ năng mềm). Dùng cấu trúc đề xuất: "I would strongly recommend that schools should... / It might be a good idea to..." và nêu kết quả kỳ vọng ("As a result,... / This can lead to...").',
+        vocabKeywords: ['education system', 'school facilities', 'practical skills', 'rote learning', 'I would strongly recommend that', 'as a result']
+      }
+    ]
+  },
+  {
     id: 'speaking-practice-ielts-advanced',
     title: 'Speaking Practice: Technology, AI & Modern Challenges',
     session: 'IELTS Advanced - Buổi 01 (Bài mẫu ví dụ)',
