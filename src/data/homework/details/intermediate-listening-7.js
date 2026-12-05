@@ -8,6 +8,8 @@ export const INTERMEDIATE_LISTENING_7_DETAIL = {
   levelId: 'ielts-foundation',
   session: 'Buổi 7 - IELTS Intermediate Listening',
   skill: 'Listening',
+  vocabId: 'intermediate-listening-7',
+  vocabLabel: 'Học 30 từ vựng Listening & Speaking 7',
   description:
     'Trọn bộ bài tập về nhà Listening 7 gồm 20 câu hỏi chia làm 4 phần nghe: Exercise 1 (Audio 2.8 - Norchester Science Festival), Exercise 2 (Audio 2.9 - Festival Events Matching), Exercise 3a (Audio 2.14 - Section 3: Arts Association Funding) và Exercise 3b (Audio 2.15 - Section 3: Art and Society Reading List).',
   totalQuestions: 20,

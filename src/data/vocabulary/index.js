@@ -16,6 +16,7 @@ export { PRE_IELTS_LISTENING_2_SET } from './sets/pre-ielts-listening-2.js';
 export { PRE_IELTS_LISTENING_3_SET } from './sets/pre-ielts-listening-3.js';
 export { INTERMEDIATE_READING_6_SET } from './sets/intermediate-reading-6.js';
 export { INTERMEDIATE_LISTENING_6_SET } from './sets/intermediate-listening-6.js';
+export { INTERMEDIATE_LISTENING_7_SET } from './sets/intermediate-listening-7.js';
 export { INTERMEDIATE_READING_7_SET } from './sets/intermediate-reading-7.js';
 export { INTERMEDIATE_READING_9_SET } from './sets/intermediate-reading-9.js';
 export { IELTS_VOL1_TEST2_LISTENING_SET } from './sets/ielts-vol1-test2-listening.js';

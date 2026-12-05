@@ -216,7 +216,10 @@ export const HOMEWORK_LIST = [
     exercisesCount: 4,
     audioTracksCount: 4,
     tag: 'Intermediate 5.5 - 6.5',
-    isFeatured: true
+    isFeatured: true,
+    vocabId: 'intermediate-listening-7',
+    vocabCount: 30,
+    vocabLabel: 'Học 30 từ vựng Listening & Speaking 7'
   },
   {
     id: 'intermediate-reading-8',
